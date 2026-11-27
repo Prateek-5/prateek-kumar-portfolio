@@ -23,7 +23,7 @@
       <h1>I build backend systems that stay correct when things fail</h1>
       <div class="answer">
         <p class="eyebrow">In short</p>
-        <p>Backend engineer with five years building production distributed systems for retail and fintech commerce on AWS, in Node.js and TypeScript. Strongest at payment orchestration (sagas, idempotency), system design and data design. This page is the proof of work: a road through what I owned, decided and found, with a short case study at each stop.</p>
+        <p>Backend engineer with five years building production distributed systems for retail and fintech commerce on AWS, in Node.js and TypeScript. Strongest at payment orchestration (sagas, idempotency), system design and data design. This page is the proof of work: a road through what I owned, decided and found, with a short design write-up at each stop.</p>
       </div>
       <ul class="chips" aria-label="Stack">
         <li>Node.js / TypeScript</li><li>SQL</li><li>AWS</li><li>DynamoDB</li><li>SQS / EventBridge</li><li>PostgreSQL</li><li>Sagas and idempotency</li>
@@ -71,7 +71,7 @@
           <h3>The card failed at the last second <span class="tag ship">Shipped</span></h3>
           <p>I owned the payment path for coins, gift cards, gold and gateways: a saga with idempotent state transitions, an undo for every step and a timer that settles late gateways. Then I audited its failure paths and turned the findings into eleven scoped tickets.</p>
           <ul class="tags"><li>Saga</li><li>Idempotency</li><li>Reconciliation</li></ul>
-          <a class="go" href="saga.html">Read the case study →</a>
+          <a class="go" href="saga.html">Read the design write-up →</a>
         </div>
       </div>
 
@@ -82,7 +82,7 @@
           <h3>Token thundering herd <span class="tag ship">Shipped</span></h3>
           <p>Many parallel requests refreshing one expired token. A per-user single-flight refresh with a shared lock, exponential backoff with jitter for the waiters so the database is never hit in waves, plus a scheduled refresh that keeps most tokens from expiring in the request path. Token-refresh calls fell from about 800k to 160k a day (about 80%) for roughly 2M daily users.</p>
           <ul class="tags"><li>Concurrency</li><li>Backoff and jitter</li><li>Caching</li></ul>
-          <a class="go" href="token-herd.html">Read the case study →</a>
+          <a class="go" href="token-herd.html">Read the design write-up →</a>
         </div>
       </div>
 
@@ -93,7 +93,7 @@
           <h3>Dreamlist service <span class="tag ship">Shipped</span></h3>
           <p>A wishlist service I designed and built end to end: data model, queued writes, ranked reads, moderation, migrations and eleven integration guides for the app teams.</p>
           <ul class="tags"><li>Aurora Postgres</li><li>SQS</li><li>Data modelling</li></ul>
-          <a class="go" href="dreamlist.html">Read the case study →</a>
+          <a class="go" href="dreamlist.html">Read the design write-up →</a>
         </div>
       </div>
 
@@ -104,7 +104,7 @@
           <h3>Content API caching <span class="tag ship">Shipped</span></h3>
           <p>Content that changes a few times a day but is fetched on every app open. A version marker and conditional fetches turn most requests into a cheap comparison: about 10x fewer fetches, over 18M fewer calls a day at roughly 2M daily users.</p>
           <ul class="tags"><li>HTTP caching</li><li>Change detection</li><li>Cost</li></ul>
-          <a class="go" href="content-api.html">Read the case study →</a>
+          <a class="go" href="content-api.html">Read the design write-up →</a>
         </div>
       </div>
 
@@ -115,7 +115,7 @@
           <h3>idempotent-saga, open source <span class="tag plain">npm</span></h3>
           <p>A small MIT-licensed library that makes each money-moving action run once, undoes earlier steps when a later one fails, and handles each webhook once. The page is written for someone deciding whether to adopt it: a fit check, a real run with its output, and the known limits. I also wrote three articles on payment reliability.</p>
           <ul class="tags"><li>TypeScript</li><li>npm</li><li>Concurrency</li></ul>
-          <a class="go" href="idempotent-saga.html">Read the case study →</a> ·
+          <a class="go" href="idempotent-saga.html">Read the design write-up →</a> ·
           <a class="go" href="https://www.npmjs.com/package/idempotent-saga" target="_blank" rel="noopener">npm</a> ·
           <a class="go" href="https://github.com/Prateek-5/idempotent-saga-" target="_blank" rel="noopener">GitHub</a>
         </div>
@@ -185,7 +185,7 @@
   </section>
 
   <footer>
-    Pattern-level case studies. Endpoints, keys and internal identifiers are left out on purpose.
+    Pattern-level design write-ups. Endpoints, keys and internal identifiers are left out on purpose.
     <div class="links">
       <a href="https://drive.google.com/file/d/1ENIKPXYmShnBBA9sg8VyrHFdOJMuR0fR/view?usp=sharing" target="_blank" rel="noopener">Resume</a>
       <a href="https://linkedin.com/in/prateek-kumar11-" target="_blank" rel="noopener">LinkedIn</a>
