@@ -175,7 +175,7 @@
       </div>
       <ul>
         <li><span>Resume</span><a href="https://drive.google.com/file/d/1ENIKPXYmShnBBA9sg8VyrHFdOJMuR0fR/view?usp=sharing" target="_blank" rel="noopener">View the PDF resume</a></li>
-        <li><span>Email</span><a href="mailto:prateek.ku11@gmail.com">prateek.ku11@gmail.com</a></li>
+        <li><span>Email</span><div class="mailrow"><a href="mailto:prateek.ku11@gmail.com">prateek.ku11@gmail.com</a> <button type="button" class="copy" data-copy="prateek.ku11@gmail.com" aria-label="Copy email address">Copy</button> <span class="copied" role="status" aria-live="polite"></span></div></li>
         <li><span>Phone</span><a href="tel:+919616277438">+91 96162 77438</a></li>
         <li><span>LinkedIn</span><a href="https://linkedin.com/in/prateek-kumar11-" target="_blank" rel="noopener">linkedin.com/in/prateek-kumar11-</a></li>
         <li><span>GitHub</span><a href="https://github.com/Prateek-5" target="_blank" rel="noopener">github.com/Prateek-5</a></li>
@@ -195,5 +195,28 @@
     </div>
   </footer>
 </div>
+<script>
+(function () {
+  var btn = document.querySelector('.copy');
+  if (!btn) return;
+  var note = btn.parentNode.querySelector('.copied');
+  function say(t) { if (note) { note.textContent = t; clearTimeout(say.t); say.t = setTimeout(function () { note.textContent = ''; }, 2500); } }
+  function fallback(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy'); document.body.removeChild(ta); return ok;
+    } catch (e) { return false; }
+  }
+  btn.addEventListener('click', function () {
+    var text = btn.getAttribute('data-copy');
+    function done(ok) { say(ok ? 'Copied' : 'Press and hold the address to copy'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
+    } else { done(fallback(text)); }
+  });
+})();
+</script>
 </body>
 </html>
