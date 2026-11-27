@@ -40,7 +40,7 @@
       </section>
 
       <section id="fix">
-        <h2>Single-flight refresh <span class="tag next">Approach</span></h2>
+        <h2>Single-flight refresh <span class="tag ship">Shipped</span></h2>
         <p class="lede">One caller does the work. The others wait briefly and read the result.</p>
         <figure>
           <div class="scroll"><svg id="d-herd" viewBox="0 0 900 250" role="img" aria-label="Three requests with an expired token compete for a per-user lock. The winner refreshes once with the identity provider and writes the token. The others retry briefly and re-read the token store."></svg></div>
@@ -111,8 +111,10 @@
       </section>
 
       <section id="measure">
-        <h2>The bar I set</h2>
+        <h2>Result</h2>
         <ul class="tight">
+          <li>Token-refresh API calls fell from about 800k to 160k a day (about 80%) for roughly 2M daily users, and P99 stabilised on login-dependent endpoints.</li>
+          <li>What I tracked to confirm it:</li>
           <li>One provider refresh per expiry per user, so refresh calls track users and not concurrency.</li>
           <li>Short lock waits, and fallback refreshes that stay rare.</li>
           <li>A fresh token rejected with a 401 close to never.</li>
@@ -124,7 +126,7 @@
         <a href="saga.html"><small>← Previous</small><b>Checkout saga</b></a>
         <a class="r" href="dreamlist.html"><small>Next →</small><b>Dreamlist service</b></a>
       </nav>
-      <footer>Pattern-level notes. The tag shows what is in the code I worked with (Shipped) and what is the design I would stand behind (Approach).</footer>
+      <footer>Pattern-level notes. Tags show what runs in production.</footer>
     </main>
 
     <aside class="rail" aria-label="Page guide">
@@ -136,7 +138,7 @@
           <li><a href="#backoff">Backoff and jitter</a></li>
           <li><a href="#related">Related shipped work</a></li>
           <li><a href="#decisions">Decisions and costs</a></li>
-          <li><a href="#measure">The bar I set</a></li>
+          <li><a href="#measure">Result</a></li>
         </ol>
       </nav>
       <div class="card">

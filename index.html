@@ -58,7 +58,7 @@
     <h2 style="font-family:var(--font-display);font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em;margin:0 0 8px">The road</h2>
     <p class="legend">
       <span><span class="tag ship" style="margin-left:0">Shipped</span> in code I worked on</span>
-      <span><span class="tag next" style="margin-left:0">Approach</span> a design I would stand behind</span>
+      <span><span class="tag next" style="margin-left:0">Design</span> hardening I would add on top</span>
     </p>
 
     <div class="road">
@@ -79,8 +79,8 @@
         <div class="pin next">2</div>
         <div class="box">
           <p class="when">Login load</p>
-          <h3>Token thundering herd <span class="tag next">Approach</span></h3>
-          <p>Many parallel requests refreshing one expired token. A single-flight refresh with a shared lock, exponential backoff with jitter for the waiters so the database is never hit in waves, plus a scheduled refresh that keeps most tokens from expiring in the request path.</p>
+          <h3>Token thundering herd <span class="tag ship">Shipped</span></h3>
+          <p>Many parallel requests refreshing one expired token. A per-user single-flight refresh with a shared lock, exponential backoff with jitter for the waiters so the database is never hit in waves, plus a scheduled refresh that keeps most tokens from expiring in the request path. Token-refresh calls fell from about 800k to 160k a day (about 80%) for roughly 2M daily users.</p>
           <ul class="tags"><li>Concurrency</li><li>Backoff and jitter</li><li>Caching</li></ul>
           <a class="go" href="token-herd.html">Read the case study →</a>
         </div>
@@ -101,8 +101,8 @@
         <div class="pin next">4</div>
         <div class="box">
           <p class="when">Read-heavy traffic</p>
-          <h3>Content API caching <span class="tag next">Approach</span></h3>
-          <p>Content that changes a few times a day but is fetched on every app open. A version marker and conditional fetches turn most requests into a cheap comparison.</p>
+          <h3>Content API caching <span class="tag ship">Shipped</span></h3>
+          <p>Content that changes a few times a day but is fetched on every app open. A version marker and conditional fetches turn most requests into a cheap comparison: about 10x fewer fetches, over 18M fewer calls a day at roughly 2M daily users.</p>
           <ul class="tags"><li>HTTP caching</li><li>Change detection</li><li>Cost</li></ul>
           <a class="go" href="content-api.html">Read the case study →</a>
         </div>
@@ -156,7 +156,7 @@
       </div>
     </div>
     <dl class="skills">
-      <dt>Languages</dt><dd>JavaScript, TypeScript, SQL</dd>
+      <dt>Languages</dt><dd>JavaScript, TypeScript, SQL; Java (working knowledge)</dd>
       <dt>Distributed systems</dt><dd>System design, event-driven sagas, compensating transactions, idempotency, optimistic concurrency with conditional writes</dd>
       <dt>AWS</dt><dd>Lambda, DynamoDB and Streams, SQS, EventBridge, API Gateway, X-Ray, CloudWatch, RDS Proxy, Aurora</dd>
       <dt>Backend and data</dt><dd>Node.js, Express, REST, Serverless Framework, PostgreSQL, MySQL, DynamoDB</dd>
@@ -185,7 +185,7 @@
   </section>
 
   <footer>
-    Pattern-level case studies. Partner names, endpoints, keys and internal identifiers are left out on purpose.
+    Pattern-level case studies. Endpoints, keys and internal identifiers are left out on purpose.
     <div class="links">
       <a href="https://drive.google.com/file/d/1ENIKPXYmShnBBA9sg8VyrHFdOJMuR0fR/view?usp=sharing" target="_blank" rel="noopener">Resume</a>
       <a href="https://linkedin.com/in/prateek-kumar11-" target="_blank" rel="noopener">LinkedIn</a>

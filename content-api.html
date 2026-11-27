@@ -28,7 +28,7 @@
       </div>
 
       <section id="problem">
-        <h2>The problem <span class="tag next">Approach</span></h2>
+        <h2>The problem <span class="tag ship">Shipped</span></h2>
         <p class="lede">A read-heavy endpoint whose answer almost never changes.</p>
         <ul class="tight">
           <li>Content endpoints are hit on every app open by a large daily user base.</li>
@@ -69,8 +69,10 @@
       </section>
 
       <section id="measure">
-        <h2>The bar I set</h2>
+        <h2>Result</h2>
         <ul class="tight">
+          <li>About 10x fewer content fetches: over 18M fewer calls a day at roughly 2M daily users, with faster screen loads and lower backend cost. Content can lag by at most one publishing cycle.</li>
+          <li>What I tracked to confirm it:</li>
           <li>A high share of 304 responses between publishes.</li>
           <li>Calls reaching the commerce platform falling in step with that share.</li>
           <li>A lower p95 screen load, and a small lag between a publish and clients seeing it.</li>
@@ -81,7 +83,7 @@
         <a href="dreamlist.html"><small>← Previous</small><b>Dreamlist service</b></a>
         <a class="r" href="idempotent-saga.html"><small>Next →</small><b>Idempotent saga toolkit</b></a>
       </nav>
-      <footer>Pattern-level notes. The tag shows what is shipped and what is the design I would stand behind (Approach).</footer>
+      <footer>Pattern-level notes. Tags show what runs in production.</footer>
     </main>
 
     <aside class="rail" aria-label="Page guide">
@@ -91,7 +93,7 @@
           <li><a href="#problem">The problem</a></li>
           <li><a href="#approach">Version marker</a></li>
           <li><a href="#decisions">Decisions and costs</a></li>
-          <li><a href="#measure">The bar I set</a></li>
+          <li><a href="#measure">Result</a></li>
         </ol>
       </nav>
       <div class="card">

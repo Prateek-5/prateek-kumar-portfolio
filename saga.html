@@ -47,8 +47,8 @@
           <div class="scroll"><svg id="d-split" viewBox="0 0 900 290" role="img" aria-label="An order of one lakh rupees is paid with 20,000 coins, 10,000 gift card, 30,000 gold and 40,000 gateway. The card fails, the gold, gift card and coins are undone in reverse, and the customer gets 60,000 back with no order."></svg></div>
           <figcaption>The failure case. The customer must get everything back and no order may exist.</figcaption>
         </figure>
-        <p>Suppose coins, card and gold are taken and the gateway then fails. The customer must get ₹60,000 of value back and no order must exist. Now flip it: the gateway succeeds, but our server dies before the order is placed. The customer has paid and must still get the order. Both directions have to be right, and the system has to get there without a human.</p>
-        <p>Volume was in the tens of thousands of orders a day, well under one order a second on average. So the difficulty was never throughput. It was correctness under failure, which is why the design spends its effort on states, undo and idempotency, and not on heavy infrastructure.</p>
+        <p>Suppose coins, gift card and gold are taken and the gateway then fails. The customer must get ₹60,000 of value back and no order must exist. Now flip it: the gateway succeeds, but our server dies before the order is placed. The customer has paid and must still get the order. Both directions have to be right, and the system has to get there without a human.</p>
+        <p>Volume was about 35,000 orders a day (60 to 70 thousand at peak), well under one order a second on average. So the difficulty was never throughput. It was correctness under failure, which is why the design spends its effort on states, undo and idempotency, and not on heavy infrastructure.</p>
       </section>
 
       <section id="why">
@@ -178,7 +178,7 @@
           <div class="card"><p class="sig">Execution</p><h3>I turned that audit into a plan</h3>
             <p>Eleven scoped tickets with estimates, risk, rollout order and a switch to turn each change off. I marked clearly what could not be fixed from our side.</p></div>
           <div class="card"><p class="sig">Care</p><h3>I protected the money path</h3>
-            <p>I flagged tokens and bank details printed in logs and a live bearer token pasted into a ticket, and recommended rotation. I also wrote the production release runbook, which caught the blockers before deploy.</p></div>
+            <p>I flagged sensitive data appearing in logs and tickets, and recommended cleanup and credential rotation. I also wrote the production release runbook, which caught the blockers before deploy.</p></div>
         </div>
       </section>
 
@@ -186,7 +186,7 @@
         <a href="index.html"><small>← Back</small><b>The road</b></a>
         <a class="r" href="token-herd.html"><small>Next →</small><b>Token thundering herd</b></a>
       </nav>
-      <footer>Pattern-level design notes. Partner names, endpoints, keys and internal identifiers are left out on purpose. Tags show what runs in production and what the design adds.</footer>
+      <footer>Pattern-level design notes. Endpoints, keys and internal identifiers are left out on purpose. Tags show what runs in production and what the design adds.</footer>
     </main>
 
     <aside class="rail" aria-label="Page guide">
@@ -209,7 +209,8 @@
         <ul class="facts">
           <li><b>Role:</b> designed the checkout payment flow</li>
           <li><b>Stack:</b> Node.js, Lambda, DynamoDB, SQS, EventBridge</li>
-          <li><b>Scale:</b> tens of thousands of orders a day</li>
+          <li><b>Scale:</b> about 35k orders a day, 60 to 70k at peak</li>
+          <li><b>Result:</b> duplicate charges down from about 2% to 0.1%; reconciliation from hours to under 15 minutes</li>
           <li><b>Pattern:</b> saga, conditional writes, delayed reconciliation</li>
         </ul>
       </div>
