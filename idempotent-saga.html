@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Idempotent Saga Toolkit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=Caveat:wght@600&family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="index.html">Backend <span>Field Notes</span></a>
+    <div class="by"><a href="index.html">← Back to the road</a></div>
+  </div>
+
+  <p class="kicker">open source · a library you can adopt</p>
+  <h1>A small library so a retry never moves money twice</h1>
+
+  <div class="layout">
+    <main>
+      <div class="answer">
+        <p class="eyebrow">In one paragraph</p>
+        <p>When your code calls systems you do not control, such as a bank, a payment gateway or a partner API, retries and duplicate callbacks will eventually make something happen twice. <code>idempotent-saga</code> makes each action run once, undoes the earlier steps if a later one fails, and handles each webhook once. It is a Node and TypeScript library, not a service: you add it to existing code and point it at a database you already run. MIT licensed, free to use.</p>
+      </div>
+
+      <section id="fit">
+        <h2>Is it for you?</h2>
+        <p class="lede">Worth a look if you can answer yes to the first list. Skip it if the second list describes your case.</p>
+        <div class="two">
+          <div class="card"><h3>A good fit</h3>
+            <ul class="tight">
+              <li>One user action touches several systems that do not share a transaction.</li>
+              <li>Retries or redelivered webhooks are possible.</li>
+              <li>Doing it twice costs real money or trust.</li>
+              <li>You run Node or TypeScript, and Postgres or DynamoDB.</li>
+            </ul></div>
+          <div class="card"><h3>Probably not needed</h3>
+            <ul class="tight">
+              <li>Your operation is one database transaction. The database already protects you.</li>
+              <li>The operation is naturally safe to repeat, such as saving a full record.</li>
+              <li>A duplicate is harmless.</li>
+              <li>You need timers or long-running workflows. This library does not do those.</li>
+            </ul></div>
+        </div>
+      </section>
+
+      <section id="get">
+        <h2>What you get</h2>
+        <p class="lede">Three tools. Use one, or all three.</p>
+        <div class="principles">
+          <div class="card"><h3>Run once</h3><p>Wrap any risky call with a key. A second call with the same key returns the first result instead of running again, even when both arrive at the same moment.</p></div>
+          <div class="card"><h3>Undo on failure</h3><p>Describe a flow as steps, each with an undo. If a later step fails, the earlier ones are undone in reverse order, and the error tells you what was undone.</p></div>
+          <div class="card"><h3>Webhook once</h3><p>Give it the event id. The first delivery runs your handler. Every redelivery returns the stored result without running it again.</p></div>
+        </div>
+      </section>
+
+      <section id="idea">
+        <h2>How it works, in one picture</h2>
+        <p class="lede">The race between "did I already do this?" and doing it is where duplicates come from.</p>
+        <figure>
+          <div class="scroll"><svg id="d-cas" viewBox="0 0 900 352" role="img" aria-label="Top: with check-then-act, two callers both read none and both send. Bottom: with an atomic acquire, caller A wins and sends once, caller B loses, waits and returns A's stored result."></svg></div>
+          <figcaption>Top: two callers both see "not done yet" and both act. Bottom: one atomic claim, so exactly one caller acts and the other returns its result.</figcaption>
+        </figure>
+        <p>Everything rests on one operation, an atomic claim on a key. Each storage backend gets it from something it already guarantees: Postgres from a unique key, DynamoDB from a conditional write, memory from a single event loop. Two more rules come with it. A pending record is saved before the action runs, so a crash leaves evidence. A failed action releases the claim, so a legitimate retry can run.</p>
+      </section>
+
+      <section id="adopt">
+        <h2>What adopting it takes</h2>
+        <ol class="tight">
+          <li><b>Install it.</b> <code>npm install idempotent-saga</code>. Storage clients are optional, so you install only the one you use.</li>
+          <li><b>Pick storage.</b> One table in Postgres, one table in DynamoDB, or the built-in in-memory store for tests. The code is the same for all three.</li>
+          <li><b>Wrap an operation with a key.</b> A few lines per operation, as below.</li>
+          <li><b>For multi-step flows, write each step with its undo.</b></li>
+        </ol>
+<pre><code>import { idempotent, PostgresAdapter } from 'idempotent-saga';
+
+const storage = new PostgresAdapter(pool);
+
+const sendPayout = idempotent(
+  async (payoutId, amount) =&gt; bank.transfer(payoutId, amount),
+  { key: (payoutId) =&gt; 'payout:' + payoutId, storage }
+);
+
+await sendPayout('P-77', 20000);   // sends
+await sendPayout('P-77', 20000);   // returns the first result, sends nothing</code></pre>
+      </section>
+
+      <section id="dryrun">
+        <h2>Check your own flow in four questions</h2>
+        <p class="lede">Answer these on paper before writing code. If you cannot, the library will not rescue the flow.</p>
+        <ol class="tight">
+          <li><b>Which steps touch a system you do not control?</b> Those are the steps.</li>
+          <li><b>What undoes each one?</b> If nothing can, that step goes last.</li>
+          <li><b>What is the key?</b> Build it from the thing being done (the payout id), never from the request itself.</li>
+          <li><b>Where does the record live?</b> Pick the store you already run.</li>
+        </ol>
+        <p>Here are the answers for a seller payout:</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Step</th><th>Action</th><th>Undo</th></tr></thead>
+          <tbody>
+            <tr><td>hold</td><td>move funds from available to held</td><td>release the hold</td></tr>
+            <tr><td>transfer</td><td>send the bank transfer</td><td>reverse the transfer</td></tr>
+            <tr><td>record</td><td>write the payout record</td><td>none</td></tr>
+            <tr><td>email</td><td>tell the seller</td><td>none, so it goes last</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="real">
+        <h2>See it work: a real run</h2>
+        <p class="lede">I ran this payout through the library and pasted the output. Nothing here is illustrative.</p>
+
+        <h3>The button is clicked twice at once</h3>
+<pre><code>calls: hold 20000 | TRANSFER P-77 | record P-77 | email P-77
+transfers sent: 1   emails: 1   available: 30000   held: 0</code></pre>
+
+        <h3>The bank rejects the transfer</h3>
+<pre><code>SagaFailure: Saga "payout" failed at step "transfer": bank rejected: account closed
+failedStep: transfer   compensated: ["hold"]
+calls: hold 20000 | release 20000
+available: 50000   held: 0   emails sent: 0</code></pre>
+        <p>The hold was released, no email went out, and the error names the step that failed and what was undone.</p>
+
+        <h3>The bank sends "transfer settled" three times</h3>
+<pre><code>settlement recorded: 1 time(s)</code></pre>
+
+        <h3>The seller retries after the rejection, with a new run id</h3>
+<pre><code>retry calls: hold 20000 | TRANSFER P-77 | record P-77 | email P-77
+available: 30000   held: 0   transfers sent: 1</code></pre>
+
+        <div class="note">
+          <p class="hand">know this before you adopt</p>
+          <p><b>Do not retry a failed payout with the same run id.</b> After a rejection the hold is released, but the library still remembers the hold step as done. On a re-run with the same id it skips the hold and sends the money anyway:</p>
+<pre><code>re-run calls: TRANSFER P-77 | record P-77 | email P-77
+after re-run   -&gt; available: 50000   held: -20000   transfers sent: 1</code></pre>
+          <p>The transfer went out, but the funds were never held, so the ledger is wrong. Use a new run id for each attempt, as in the run above. I found this while writing this page. The fix is to clear a step's "done" marker when its undo completes, and I have not shipped it yet.</p>
+        </div>
+      </section>
+
+      <section id="facts">
+        <h2>Facts for an evaluation</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+          <tbody>
+            <tr><td>License</td><td>MIT</td></tr>
+            <tr><td>Language and runtime</td><td>TypeScript, Node 18 or later, with type definitions</td></tr>
+            <tr><td>Storage</td><td>Postgres, DynamoDB, in-memory. Write your own with a four-method interface</td></tr>
+            <tr><td>Extra dependencies</td><td>None required. Storage clients and the NestJS wrapper are optional peers</td></tr>
+            <tr><td>Tests</td><td>10 passing: replay safety, simultaneous duplicates, failures not cached, webhook redelivery, reverse undo, replay of finished steps, undo errors collected</td></tr>
+            <tr><td>Status</td><td>Version 0.1. The API is stable. Run it behind your own tests before you rely on it in production</td></tr>
+            <tr><td>Docs</td><td>README, a design document with a failure-mode table, a plain-English explainer, and a runnable demo where you can break a fake gateway and watch a live counter</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="compare">
+        <h2>Build it yourself, adopt this, or use a workflow engine?</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Option</th><th>You get</th><th>You take on</th></tr></thead>
+          <tbody>
+            <tr><td>Write it yourself</td><td>Full control</td><td>Solving the race, the undo rules and the replay rules again for every flow, and getting them subtly wrong</td></tr>
+            <tr><td>This library</td><td>Run-once, reverse undo and exactly-once webhooks, inside your own process, on a database you already have</td><td>No timers, no long-running flows, and no automatic recovery after a crash yet</td></tr>
+            <tr><td>A workflow engine</td><td>Timers, long-running flows and durable resume</td><td>A separate system to run, learn and operate</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="limits">
+        <h2>Other limits to plan around</h2>
+        <ul class="tight">
+          <li><b>A crash can leave a pending record.</b> Other callers wait, then time out after 30 seconds by default. Recovery is manual until a sweeper exists.</li>
+          <li><b>An error counts as a failure.</b> If a call times out after it already did its work, the library cannot know. Check the real status inside your action before you throw.</li>
+          <li><b>Keys are not expired yet.</b> Schedule a periodic delete on <code>created_at</code>.</li>
+          <li><b>Undo is retried three times,</b> then reported on the error. It is not retried later.</li>
+        </ul>
+      </section>
+
+      <section id="try">
+        <h2>Try it, or ask the author</h2>
+<pre><code>npm install idempotent-saga</code></pre>
+        <p><a href="https://www.npmjs.com/package/idempotent-saga" target="_blank" rel="noopener">npm</a> ·
+           <a href="https://github.com/Prateek-5/idempotent-saga-" target="_blank" rel="noopener">GitHub</a>. Built and maintained by Prateek Kumar. Questions about fit are welcome: <a href="index.html#contact">get in touch</a>.</p>
+      </section>
+
+      <nav class="pager" aria-label="Case studies">
+        <a href="content-api.html"><small>← Previous</small><b>Content API caching</b></a>
+        <a class="r" href="index.html"><small>Back to →</small><b>The road</b></a>
+      </nav>
+      <footer>Output on this page comes from running the library's compiled build against a fake payout. Version 0.1.</footer>
+    </main>
+
+    <aside class="rail" aria-label="Page guide">
+      <nav class="card">
+        <h2>On this page</h2>
+        <ol class="toc" id="toc">
+          <li><a href="#fit">Is it for you?</a></li>
+          <li><a href="#get">What you get</a></li>
+          <li><a href="#idea">How it works</a></li>
+          <li><a href="#adopt">What adopting takes</a></li>
+          <li><a href="#dryrun">Check your flow</a></li>
+          <li><a href="#real">A real run</a></li>
+          <li><a href="#facts">Facts</a></li>
+          <li><a href="#compare">Build or adopt</a></li>
+          <li><a href="#limits">Limits</a></li>
+          <li><a href="#try">Try it</a></li>
+        </ol>
+      </nav>
+      <div class="card">
+        <p class="hand">at a glance</p>
+        <ul class="facts">
+          <li><b>License:</b> MIT, on npm</li>
+          <li><b>Language:</b> TypeScript, Node 18+</li>
+          <li><b>Storage:</b> Postgres, DynamoDB, memory</li>
+          <li><b>Status:</b> v0.1, 10 tests passing</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="diagrams.js"></script>
+</body>
+</html>

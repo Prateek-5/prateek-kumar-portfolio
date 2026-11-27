@@ -190,3 +190,19 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px;
 .skills dt { font-weight: 600; color: var(--accent); }
 .skills dd { margin: 0; }
 @media (max-width: 760px) { .exp { grid-template-columns: minmax(0, 1fr); } .skills { grid-template-columns: minmax(0, 1fr); gap: 2px; } .skills dd { margin-bottom: 8px; } }
+
+/* ---------- contact ---------- */
+.open { display: inline-block; font-size: 13px; font-weight: 600; text-decoration: none; padding: 5px 13px; border-radius: 999px; background: var(--ship-bg); color: var(--ship); border: 1.5px solid var(--ship); }
+.open:hover { background: var(--ship); color: var(--paper); }
+.contact { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; background: var(--card); border: 2px solid var(--ink); border-radius: 14px; padding: 26px 28px; box-shadow: 8px 8px 0 var(--accent-soft); }
+.contact h3 { font-family: var(--font-display); font-size: 26px; line-height: 1.15; letter-spacing: -.01em; margin: 0 0 10px; text-wrap: balance; }
+.contact p { font-size: 16px; margin: 0 0 12px; }
+.contact ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.contact li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 15.5px; }
+.contact li span { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.contact li a { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.contact .btn { display: inline-block; margin-top: 6px; font-weight: 600; text-decoration: none; background: var(--ink); color: var(--paper); padding: 10px 18px; border-radius: 10px; }
+@media (max-width: 860px) { .contact { grid-template-columns: minmax(0, 1fr); padding: 20px; } }
+
+.by a.open { color: var(--ship); }
+.by a.open:hover { color: var(--paper); }

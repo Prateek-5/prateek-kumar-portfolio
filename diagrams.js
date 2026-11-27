@@ -273,7 +273,66 @@
     c.text('batches: one slow action type does not stall the rest', 520, 28, 15, p.muted);
   }
 
-  var defs = { 'd-split': split, 'd-model': model, 'd-like': like, 'd-backoff': backoff, 'd-saga': saga, 'd-unknown': unknown, 'd-flag': flag, 'd-herd': herd, 'd-dreamlist': dreamlist, 'd-content': content, 'd-states': states, 'd-recon': recon };
+  function cas(svg, p) {
+    var c = Canvas(svg, p);
+    c.text('Check, then act: both callers see "not done yet"', 60, 28, 19, p.mark, 'start', 700);
+    c.text('A', 40, 74, 20, p.muted); c.text('B', 40, 130, 20, p.muted);
+    c.box(80, 48, 130, 44, 'read: none');
+    c.box(440, 48, 110, 44, 'send', null, 'bad');
+    c.box(200, 104, 130, 44, 'read: none');
+    c.box(560, 104, 110, 44, 'send', null, 'bad');
+    c.arrow(214, 70, 436, 70); c.arrow(334, 126, 556, 126);
+    c.text('sent twice', 700, 100, 22, p.mark, 'start', 700);
+
+    c.text('acquire: one atomic claim, one winner', 60, 204, 19, p.ship, 'start', 700);
+    c.text('A', 40, 250, 20, p.muted); c.text('B', 40, 320, 20, p.muted);
+    c.box(80, 226, 150, 44, 'acquire: WON', null, 'go');
+    c.box(330, 226, 110, 44, 'send');
+    c.box(480, 226, 100, 44, 'save');
+    c.arrow(234, 248, 326, 248); c.arrow(444, 248, 476, 248);
+    c.box(200, 296, 160, 44, 'acquire: LOST', null, 'undo');
+    c.box(400, 296, 140, 44, 'wait, poll', null, 'undo');
+    c.box(580, 296, 160, 44, 'same result', null, 'go');
+    c.arrow(364, 318, 396, 318); c.arrow(544, 318, 576, 318);
+    c.arrow(530, 274, 650, 292, { dash: [6, 5], stroke: p.muted });
+    c.text('sent once', 770, 252, 22, p.ship, 'start', 700);
+  }
+
+  function lifecycle(svg, p) {
+    var c = Canvas(svg, p);
+    c.box(8, 40, 100, 56, 'call');
+    c.box(150, 40, 114, 56, 'get(key)');
+    c.box(302, 36, 134, 64, 'completed?', null, 'pivot');
+    c.box(480, 40, 160, 56, 'return stored', 'no work repeated', 'go');
+    c.box(302, 150, 134, 56, 'acquire', 'atomic claim');
+    c.box(480, 150, 144, 56, 'run action', 'only the winner', 'undo');
+    c.box(680, 100, 212, 56, 'save, return value', null, 'go');
+    c.box(680, 196, 212, 56, 'release, rethrow', 'failure not cached', 'bad');
+    c.box(302, 244, 160, 52, 'poll for result', 'every 50 ms', 'undo');
+    c.arrow(112, 68, 146, 68); c.arrow(268, 68, 298, 68); c.arrow(440, 68, 476, 68); c.text('yes', 458, 58, 14, p.muted);
+    c.arrow(369, 104, 369, 146); c.text('no', 384, 128, 14, p.muted, 'start');
+    c.arrow(440, 178, 476, 178); c.text('won', 458, 168, 14, p.muted);
+    c.arrow(628, 164, 676, 134); c.text('ok', 640, 134, 14, p.muted);
+    c.arrow(628, 194, 676, 218); c.text('throws', 638, 226, 14, p.muted);
+    c.arrow(369, 210, 369, 240); c.text('lost', 384, 232, 14, p.muted, 'start');
+    c.text("then returns the winner's value", 480, 276, 15, p.ship, 'start');
+  }
+
+  function layers(svg, p) {
+    var c = Canvas(svg, p);
+    c.box(20, 20, 190, 52, 'idempotent()');
+    c.box(230, 20, 190, 52, 'onceOnly()', 'calls idempotent()');
+    c.box(440, 20, 190, 52, 'saga()', 'step bookmarks');
+    c.box(650, 20, 230, 52, '@Idempotent', 'NestJS wrapper');
+    [115, 325, 535, 765].forEach(function (x) { c.arrow(x, 76, x, 126); });
+    c.box(20, 130, 860, 70, 'StorageAdapter', 'get · acquire (atomic claim) · save · release', 'pivot');
+    [120, 400, 730].forEach(function (x) { c.arrow(x, 204, x, 246); });
+    c.box(20, 250, 200, 62, 'Memory', 'Map, one event loop', 'undo');
+    c.box(250, 250, 300, 62, 'Postgres', 'INSERT … ON CONFLICT DO NOTHING', 'go');
+    c.box(580, 250, 300, 62, 'DynamoDB', 'PutItem + attribute_not_exists', 'go');
+  }
+
+  var defs = { 'd-cas': cas, 'd-lifecycle': lifecycle, 'd-layers': layers, 'd-split': split, 'd-model': model, 'd-like': like, 'd-backoff': backoff, 'd-saga': saga, 'd-unknown': unknown, 'd-flag': flag, 'd-herd': herd, 'd-dreamlist': dreamlist, 'd-content': content, 'd-states': states, 'd-recon': recon };
   function renderAll() {
     var p = pal();
     Object.keys(defs).forEach(function (id) {
