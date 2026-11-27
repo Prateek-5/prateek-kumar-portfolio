@@ -361,4 +361,22 @@
       Object.keys(map).forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
     }
   } catch (e) {}
+
+  function addHints() {
+    try {
+      document.querySelectorAll('.scroll').forEach(function (s) {
+        var need = s.scrollWidth > s.clientWidth + 4;
+        var n = s.nextElementSibling;
+        var has = n && n.classList && n.classList.contains('swipe');
+        if (need && !has) {
+          var p = document.createElement('p');
+          p.className = 'swipe';
+          p.textContent = 'swipe sideways to see the whole thing \u2192';
+          s.parentNode.insertBefore(p, s.nextSibling);
+        } else if (!need && has) { n.remove(); }
+      });
+    } catch (e) {}
+  }
+  addHints();
+  try { window.addEventListener('load', addHints); window.addEventListener('resize', addHints); } catch (e) {}
 })();

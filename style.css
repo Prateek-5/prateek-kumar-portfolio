@@ -206,3 +206,20 @@ footer .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px;
 
 .by a.open { color: var(--ship); }
 .by a.open:hover { color: var(--paper); }
+
+/* ---------- mobile polish ---------- */
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.swipe { display: none; font-family: var(--font-hand); font-size: 19px; color: var(--mark); margin: -2px 0 12px; line-height: 1.1; }
+@media (max-width: 760px) {
+  .swipe { display: block; }
+  table { min-width: 0; font-size: 13.5px; }
+  table.wide { min-width: 560px; }
+  th, td { padding: 8px 10px; }
+  th { font-size: 11px; letter-spacing: .05em; }
+  section { padding-top: 34px; }
+  .answer { padding: 16px 18px 18px; }
+  .answer p { font-size: 16.5px; }
+  .kicker { margin-top: 24px; }
+  pre { font-size: 12.5px; padding: 14px; }
+  .card { padding: 14px 16px; }
+}
