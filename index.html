@@ -1,0 +1,170 @@
+<title>Prateek Kumar Backend Portfolio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=Caveat:wght@600&family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<div class="wrap">
+  <div class="topbar">
+    <span class="brand">Backend <span>Field Notes</span></span>
+    <div class="by">Prateek Kumar · Backend Engineer (SDE-2) · Distributed systems and payments</div>
+  </div>
+
+  <div class="hero">
+    <div>
+      <p class="kicker">hi, I'm Prateek</p>
+      <h1>I build backend systems that stay correct when things fail</h1>
+      <div class="answer">
+        <p class="eyebrow">In short</p>
+        <p>Backend engineer with five years building production distributed systems for retail and fintech commerce on AWS, in Node.js and TypeScript. Strongest at payment orchestration (sagas, idempotency), system design and data design. This page is the proof of work: a road through what I owned, decided and found, with a short case study at each stop.</p>
+      </div>
+      <ul class="chips" aria-label="Stack">
+        <li>Node.js / TypeScript</li><li>SQL</li><li>AWS</li><li>DynamoDB</li><li>SQS / EventBridge</li><li>PostgreSQL</li><li>Sagas and idempotency</li>
+      </ul>
+      <a class="cta" href="#road">follow the road ↓</a>
+    </div>
+    <aside class="card">
+      <p class="hand">how I work</p>
+      <ul class="mine">
+        <li>Design for the failure first, then the happy path</li>
+        <li>Make every retry safe</li>
+        <li>Write down the trade-off and what it costs</li>
+        <li>Turn a vague escalation into a ranked plan</li>
+      </ul>
+    </aside>
+  </div>
+
+  <section id="beyond">
+    <h2 style="font-family:var(--font-display);font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em;margin:0 0 8px">More than functions</h2>
+    <p class="lede" style="color:var(--muted);font-size:17px;margin:0 0 6px;max-width:62ch">Lambda is where the code runs. The work is the design around it.</p>
+    <div class="principles">
+      <div class="card"><h3>Data design</h3><p>Relational models and ordered migrations in Aurora PostgreSQL, key design in DynamoDB, and the access pattern chosen before the store.</p></div>
+      <div class="card"><h3>Async systems</h3><p>Queues, delayed messages and scheduled jobs for work the user should not wait on, with batching and per-action isolation.</p></div>
+      <div class="card"><h3>Reliability</h3><p>Idempotent transitions, compensation, reconciliation and a timeout treated as unknown, so money and state agree.</p></div>
+      <div class="card"><h3>Security</h3><p>Signed requests, encrypted bodies, key hygiene, and secrets kept out of logs and tickets.</p></div>
+      <div class="card"><h3>Release engineering</h3><p>Production runbooks with sequence, config and rollback, written to catch the blockers before deploy.</p></div>
+      <div class="card"><h3>Failure analysis</h3><p>Auditing escalations down to the pattern behind them, then turning it into scoped tickets with risk and rollout order.</p></div>
+    </div>
+  </section>
+
+  <section id="road">
+    <h2 style="font-family:var(--font-display);font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em;margin:0 0 8px">The road</h2>
+    <p class="legend">
+      <span><span class="tag ship" style="margin-left:0">Shipped</span> in code I worked on</span>
+      <span><span class="tag next" style="margin-left:0">Approach</span> a design I would stand behind</span>
+    </p>
+
+    <div class="road">
+      <div class="era"><span>Primathon · for Titan Company, Mia and Tanishq apps</span></div>
+
+      <div class="stop l">
+        <div class="pin ship">1</div>
+        <div class="box">
+          <p class="when">The payment path</p>
+          <h3>The card failed at the last second <span class="tag ship">Shipped</span></h3>
+          <p>I owned the payment path for coins, gift cards, gold and gateways: a saga with idempotent state transitions, an undo for every step and a timer that settles late gateways. Then I audited its failure paths and turned the findings into eleven scoped tickets.</p>
+          <ul class="tags"><li>Saga</li><li>Idempotency</li><li>Reconciliation</li></ul>
+          <a class="go" href="saga.html">Read the case study →</a>
+        </div>
+      </div>
+
+      <div class="stop r">
+        <div class="pin next">2</div>
+        <div class="box">
+          <p class="when">Login load</p>
+          <h3>Token thundering herd <span class="tag next">Approach</span></h3>
+          <p>Many parallel requests refreshing one expired token. A single-flight refresh with a shared lock, exponential backoff with jitter for the waiters so the database is never hit in waves, plus a scheduled refresh that keeps most tokens from expiring in the request path.</p>
+          <ul class="tags"><li>Concurrency</li><li>Backoff and jitter</li><li>Caching</li></ul>
+          <a class="go" href="token-herd.html">Read the case study →</a>
+        </div>
+      </div>
+
+      <div class="stop l">
+        <div class="pin ship">3</div>
+        <div class="box">
+          <p class="when">A new feature, from scratch</p>
+          <h3>Dreamlist service <span class="tag ship">Shipped</span></h3>
+          <p>A wishlist service I designed and built end to end: data model, queued writes, ranked reads, moderation, migrations and eleven integration guides for the app teams.</p>
+          <ul class="tags"><li>Aurora Postgres</li><li>SQS</li><li>Data modelling</li></ul>
+          <a class="go" href="dreamlist.html">Read the case study →</a>
+        </div>
+      </div>
+
+      <div class="stop r">
+        <div class="pin next">4</div>
+        <div class="box">
+          <p class="when">Read-heavy traffic</p>
+          <h3>Content API caching <span class="tag next">Approach</span></h3>
+          <p>Content that changes a few times a day but is fetched on every app open. A version marker and conditional fetches turn most requests into a cheap comparison.</p>
+          <ul class="tags"><li>HTTP caching</li><li>Change detection</li><li>Cost</li></ul>
+          <a class="go" href="content-api.html">Read the case study →</a>
+        </div>
+      </div>
+
+      <div class="stop l">
+        <div class="pin">5</div>
+        <div class="box">
+          <p class="when">On the side</p>
+          <h3>idempotent-saga, open source</h3>
+          <p>A small MIT-licensed toolkit for money-movement systems: idempotency, sagas, exactly-once event handling and pluggable storage. I also wrote three articles on payment reliability.</p>
+          <ul class="tags"><li>TypeScript</li><li>npm</li><li>Writing</li></ul>
+          <a class="go" href="https://www.npmjs.com/package/idempotent-saga" target="_blank" rel="noopener">npm</a> ·
+          <a class="go" href="https://github.com/Prateek-5/idempotent-saga-" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+
+      <div class="era"><span>Capgemini</span></div>
+
+      <div class="stop r">
+        <div class="pin">6</div>
+        <div class="box">
+          <p class="when">Foundations</p>
+          <h3>Order management for a global restaurant chain</h3>
+          <p class="role">Software Engineer, Backend · Pune</p>
+          <ul class="pts">
+            <li>Optimised Node.js order-management microservices for a top-five global QSR chain. DB refactors and connection-pool tuning fixed peak-hour latency spikes: page load down 25%, throughput up 20%, operating cost down 15%, with zero-downtime releases.</li>
+            <li>Resolved production incidents on call, such as an N+1 query that exhausted the DB connection pool (fixed with a composite index and pool wait-event monitoring), plus third-party API outages and queue stalls.</li>
+            <li>Raised integration-test coverage on order-flow services with contract-mocked POS and payment tests, and stabilised the monthly-release CI pipeline.</li>
+          </ul>
+          <ul class="tags"><li>Node.js</li><li>Connection pools</li><li>Incident response</li><li>CI</li></ul>
+        </div>
+      </div>
+    </div>
+    <p class="finish"><span>next stop: a conversation about your hardest backend problem</span></p>
+  </section>
+
+  <section id="record">
+    <h2 style="font-family:var(--font-display);font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em;margin:0 0 8px">The record</h2>
+    <div class="exp">
+      <div class="card">
+        <h3>Primathon · Titan Company</h3>
+        <p class="role">SDE 2, Backend Engineer · Gurugram</p>
+        <p>Backend for the Mia by Tanishq and Tanishq mobile commerce apps: the checkout payment flow, digital-gold buy, sell and redeem, the Dreamlist wishlist service, and the failure-path audits behind them.</p>
+      </div>
+      <div class="card">
+        <h3>Capgemini</h3>
+        <p class="role">Software Engineer, Backend · Pune</p>
+        <p>Order-management microservices for a global quick-service restaurant client: performance tuning, on-call incident resolution, contract-mocked integration tests and release pipeline stability.</p>
+      </div>
+    </div>
+    <dl class="skills">
+      <dt>Languages</dt><dd>JavaScript, TypeScript, SQL</dd>
+      <dt>Distributed systems</dt><dd>System design, event-driven sagas, compensating transactions, idempotency, optimistic concurrency with conditional writes</dd>
+      <dt>AWS</dt><dd>Lambda, DynamoDB and Streams, SQS, EventBridge, API Gateway, X-Ray, CloudWatch, RDS Proxy, Aurora</dd>
+      <dt>Backend and data</dt><dd>Node.js, Express, REST, Serverless Framework, PostgreSQL, MySQL, DynamoDB</dd>
+      <dt>Domain</dt><dd>Salesforce Commerce Cloud, payment gateways (Razorpay, Juspay, BillDesk, PayPal), digital gold, loyalty coins</dd>
+      <dt>Education</dt><dd>B.Tech, Computer Science Engineering, Amity University, Uttar Pradesh</dd>
+    </dl>
+  </section>
+
+  <footer>
+    Pattern-level case studies. Partner names, endpoints, keys and internal identifiers are left out on purpose.
+    <div class="links">
+      <a href="https://linkedin.com/in/prateek-kumar11-" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://github.com/Prateek-5" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://medium.com/@prateek.ku11" target="_blank" rel="noopener">Medium</a>
+      <a href="https://leetcode.com/u/prateek64" target="_blank" rel="noopener">LeetCode</a>
+    </div>
+  </footer>
+</div>

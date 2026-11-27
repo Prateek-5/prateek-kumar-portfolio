@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Token Thundering Herd</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=Caveat:wght@600&family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="index.html">Backend <span>Field Notes</span></a>
+    <div class="by"><a href="index.html">← Back to the road</a></div>
+  </div>
+
+  <p class="kicker">case study 2 of 4</p>
+  <h1>When every request tries to refresh the same token</h1>
+
+  <div class="layout">
+    <main>
+      <div class="answer">
+        <p class="eyebrow">The short version</p>
+        <p>Mobile apps fire several requests at once. When a user's access token has just expired, every one of those requests noticed and called the identity provider to refresh it. One user could trigger a burst of identical refreshes, and across a large daily user base that became real load and uneven latency on login-dependent endpoints. The fix is a single-flight refresh: one request refreshes, the rest reuse the result, and the waiters retry with exponential backoff and jitter so the store is never hit in waves.</p>
+      </div>
+
+      <section id="problem">
+        <h2>What goes wrong</h2>
+        <p class="lede">A cache miss that happens N times at the same instant.</p>
+        <ul class="tight">
+          <li>The token expires. The next screen load sends four to six API calls in parallel.</li>
+          <li>Each call checks the token, finds it expired, and calls the identity provider to refresh it.</li>
+          <li>The provider sees a burst of identical refreshes for one user, and some of them race or get rejected.</li>
+          <li>Latency on login-dependent endpoints gets spiky, and the provider's load grows with concurrency, not with users.</li>
+        </ul>
+        <p>This is the classic thundering herd: many callers wake up for the same missing value and all go to the expensive source.</p>
+      </section>
+
+      <section id="fix">
+        <h2>Single-flight refresh <span class="tag next">Approach</span></h2>
+        <p class="lede">One caller does the work. The others wait briefly and read the result.</p>
+        <figure>
+          <div class="scroll"><svg id="d-herd" viewBox="0 0 900 250" role="img" aria-label="Three requests with an expired token compete for a per-user lock. The winner refreshes once with the identity provider and writes the token. The others retry briefly and re-read the token store."></svg></div>
+          <figcaption>The lock is a conditional write with a short TTL. Waiters re-read the token instead of refreshing again.</figcaption>
+        </figure>
+<pre><code>put(lock#user, attribute_not_exists, ttl = 10s)
+  winner : refresh once, write the new token, release
+  others : bounded retry with backoff and jitter, then re-read the token
+  gave up: one refresh attempt as the fallback</code></pre>
+        <p>A conditional write is atomic, so exactly one request becomes the winner even when many arrive in the same millisecond.</p>
+      </section>
+
+      <section id="backoff">
+        <h2>Retries that do not stampede <span class="tag ship">Shipped</span></h2>
+        <p class="lede">Waiting is only safe if the waiters do not all come back at the same moment.</p>
+        <p>The waiters in a single-flight refresh retry the token store. If every waiter sleeps the same fixed time, they stay in lockstep and hit the store together, again and again. That is a second herd, this time on the database. I added exponential backoff with jitter so retries spread out and the store sees a smooth load instead of spikes.</p>
+        <figure>
+          <div class="scroll"><svg id="d-backoff" viewBox="0 0 900 360" role="img" aria-label="Two load charts over time. With a fixed wait, retries arrive together in tall spikes that cross the limit the store can take. With exponential backoff and jitter, the retries are spread out in small bars that stay under the limit."></svg></div>
+          <figcaption>Same waiters, same store. The only change is how each one chooses how long to wait.</figcaption>
+        </figure>
+        <h3>Two ideas, two jobs</h3>
+        <ul class="tight">
+          <li><b>Exponential backoff</b> doubles the wait window after each failed attempt, up to a cap. It gives a struggling store room to recover.</li>
+          <li><b>Jitter</b> picks the actual wait at random inside that window. It breaks the lockstep, so two waiters rarely retry in the same millisecond.</li>
+        </ul>
+<pre><code>wait = random(0, min(cap, base * 2^attempt))    // "full jitter"</code></pre>
+        <div class="scroll"><table>
+          <thead><tr><th>Attempt</th><th>Wait is a random pick between</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>0 and 100 ms</td></tr>
+            <tr><td>2</td><td>0 and 200 ms</td></tr>
+            <tr><td>3</td><td>0 and 400 ms</td></tr>
+            <tr><td>4</td><td>0 and 800 ms</td></tr>
+            <tr><td>5 and later</td><td>0 and the cap (for example 1.6 s)</td></tr>
+          </tbody>
+        </table></div>
+        <div class="note">
+          <p class="hand">why the random part matters</p>
+          <p>Backoff alone still moves everyone together, just more slowly. Randomising the wait is what actually spreads them. A hard limit on attempts keeps it safe: after the last retry the request does one refresh itself instead of waiting forever.</p>
+        </div>
+      </section>
+
+      <section id="related">
+        <h2>Related work that is in the code <span class="tag ship">Shipped</span></h2>
+        <ul class="tight">
+          <li><b>Proactive refresh.</b> For a gold-provider token, a scheduled job refreshes it every 20 minutes, well before the 30-minute lifetime ends, with a 10-minute safety buffer. The token is cached in DynamoDB, so request paths almost never find it expired.</li>
+          <li><b>One fetch per request.</b> While auditing failures I found one flow fetching a stored secret four to six times per user action. At modest traffic that pushed the key service into throttling, and some confirmations were dropped. The fix is to fetch once per request and reuse it, with refresh-on-401 as the fallback.</li>
+        </ul>
+        <div class="note">
+          <p class="hand">why both</p>
+          <p>Proactive refresh keeps contention rare. Single-flight makes the rare case safe. Neither one alone covers both.</p>
+        </div>
+      </section>
+
+      <section id="decisions">
+        <h2>The decisions, with their costs</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Decision</th><th>Why</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>Shared lock, not in-memory</td><td>Lambda instances do not share memory, so a local mutex only protects one instance</td><td>An extra conditional write on the refresh path</td></tr>
+            <tr><td>TTL on the lock</td><td>A crashed winner must not block the user forever</td><td>Pick it above the worst refresh time, or two refreshes can overlap</td></tr>
+            <tr><td>Waiters re-read, not refresh</td><td>This is the whole point: one provider call per expiry</td><td>A few extra milliseconds of waiting</td></tr>
+            <tr><td>Bounded retries, then one fallback</td><td>Never trap a request behind a stuck lock</td><td>A small chance of a duplicate refresh when the winner is slow</td></tr>
+            <tr><td>Exponential backoff with full jitter</td><td>Fixed waits keep waiters in lockstep and hit the store in waves. Random waits spread the load</td><td>A little extra latency for the unluckiest waiter</td></tr>
+            <tr><td>Scheduled refresh as the first line</td><td>Removes most contention before it starts</td><td>One more job to monitor</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="measure">
+        <h2>The bar I set</h2>
+        <ul class="tight">
+          <li>One provider refresh per expiry per user, so refresh calls track users and not concurrency.</li>
+          <li>Short lock waits, and fallback refreshes that stay rare.</li>
+          <li>A fresh token rejected with a 401 close to never.</li>
+          <li>Flat p99 latency on login-dependent endpoints around the moment of expiry.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Case studies">
+        <a href="saga.html"><small>← Previous</small><b>Checkout saga</b></a>
+        <a class="r" href="dreamlist.html"><small>Next →</small><b>Dreamlist service</b></a>
+      </nav>
+      <footer>Pattern-level notes. The tag shows what is in the code I worked with (Shipped) and what is the design I would stand behind (Approach).</footer>
+    </main>
+
+    <aside class="rail" aria-label="Page guide">
+      <nav class="card">
+        <h2>On this page</h2>
+        <ol class="toc" id="toc">
+          <li><a href="#problem">What goes wrong</a></li>
+          <li><a href="#fix">Single-flight refresh</a></li>
+          <li><a href="#backoff">Backoff and jitter</a></li>
+          <li><a href="#related">Related shipped work</a></li>
+          <li><a href="#decisions">Decisions and costs</a></li>
+          <li><a href="#measure">The bar I set</a></li>
+        </ol>
+      </nav>
+      <div class="card">
+        <p class="hand">at a glance</p>
+        <ul class="facts">
+          <li><b>Problem:</b> concurrent refreshes of one expired token</li>
+          <li><b>Pattern:</b> single-flight with a shared lock</li>
+          <li><b>Stack:</b> DynamoDB conditional writes, EventBridge schedule</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="diagrams.js"></script>
+</body>
+</html>

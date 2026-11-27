@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkout Saga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=Caveat:wght@600&family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="index.html">Backend <span>Field Notes</span></a>
+    <div class="by"><a href="index.html">← Back to the road</a></div>
+  </div>
+
+  <p class="kicker">case study 1 of 4</p>
+  <h1>The card failed at the last second. Where did the gold go?</h1>
+
+  <div class="layout">
+    <main>
+      <div class="answer">
+        <p class="eyebrow">The short version</p>
+        <p>One order can be paid with loyalty coins, a gift card, gold balance and a card gateway, and none of those systems can join a shared transaction. I designed the checkout payment flow as a saga: every step has a defined undo, every state change is an idempotent conditional write, and a timer re-checks any order whose gateway has gone quiet. That is how order status stays in sync with gateways that answer late.</p>
+      </div>
+      <p class="legend">
+        <span><span class="tag ship" style="margin-left:0">Shipped</span> runs in the production code</span>
+        <span><span class="tag next" style="margin-left:0">Design</span> the hardening layer I would add</span>
+      </p>
+
+      <section id="hook">
+        <h2>A ₹1,00,000 order, paid four ways</h2>
+        <p class="lede">The happy path is easy. The question is what happens when the last step fails.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Tender</th><th>Amount</th><th>Why it is awkward</th></tr></thead>
+          <tbody>
+            <tr><td>Loyalty coins</td><td>₹20,000</td><td>Cheap to return</td></tr>
+            <tr><td>Gift card</td><td>₹10,000</td><td>One call per card, balance-based</td></tr>
+            <tr><td>Gold balance</td><td>₹30,000</td><td>Moving rate, OTP from the user</td></tr>
+            <tr><td>Card or UPI gateway</td><td>₹40,000</td><td>Asynchronous, and it answers late or twice</td></tr>
+          </tbody>
+        </table></div>
+        <figure>
+          <div class="scroll"><svg id="d-split" viewBox="0 0 900 290" role="img" aria-label="An order of one lakh rupees is paid with 20,000 coins, 10,000 gift card, 30,000 gold and 40,000 gateway. The card fails, the gold, gift card and coins are undone in reverse, and the customer gets 60,000 back with no order."></svg></div>
+          <figcaption>The failure case. The customer must get everything back and no order may exist.</figcaption>
+        </figure>
+        <p>Suppose coins, card and gold are taken and the gateway then fails. The customer must get ₹60,000 of value back and no order must exist. Now flip it: the gateway succeeds, but our server dies before the order is placed. The customer has paid and must still get the order. Both directions have to be right, and the system has to get there without a human.</p>
+        <p>Volume was in the tens of thousands of orders a day, well under one order a second on average. So the difficulty was never throughput. It was correctness under failure, which is why the design spends its effort on states, undo and idempotency, and not on heavy infrastructure.</p>
+      </section>
+
+      <section id="why">
+        <h2>Why a saga, and why an orchestrator</h2>
+        <p class="lede">Two decisions come first, and the rest follows from them.</p>
+        <ul class="tight">
+          <li><b>Compensation, not two-phase commit.</b> 2PC needs every participant to join one transaction. A gold partner, a gift-card vendor and a payment gateway will not. So each step is a local action with a defined undo. <i>Cost:</i> an undo is a new transaction, so the customer sees a debit and a later credit, and the app has to show "processing".</li>
+          <li><b>One orchestrator, not events between services.</b> With four tender types and many failure paths, a single state machine makes the rules visible, testable and debuggable. In a choreography they end up scattered across services. <i>Cost:</i> one more component to run and keep correct.</li>
+        </ul>
+      </section>
+
+      <section id="order">
+        <h2>Order the steps by how well they undo <span class="tag ship">Shipped</span></h2>
+        <p class="lede">Reversible steps first, one pivot, then only forward.</p>
+        <figure>
+          <div class="scroll"><svg id="d-saga" viewBox="0 0 900 270" role="img" aria-label="Saga step order: validate, coins, gift card and gold can be undone, the gateway is the pivot, placing the order and notifying only move forward"></svg></div>
+          <figcaption>Blue steps have an undo. The amber step is the pivot. Green steps retry until they succeed.</figcaption>
+        </figure>
+        <ul class="tight">
+          <li><b>The gateway is the pivot</b> because it is the slowest and least certain step. Before it, any failure triggers undo. After it, the only job is to finish, so a failed order placement is retried and never refunded.</li>
+          <li><b>Cheap and dependable undos go first.</b> Coins and gift cards are the most reliable to reverse. Gold goes last among the tenders because its refund depends on a partner and a moving rate.</li>
+          <li><b>Why not authorise the gateway first?</b> Authorise-then-capture would let us hold money and capture last. UPI and some gateways do not offer it, so the design cannot depend on it.</li>
+        </ul>
+      </section>
+
+      <section id="transitions">
+        <h2>Two workers, one order, one winner</h2>
+        <p class="lede">A state change is accepted only if nothing has changed since we looked.</p>
+        <figure>
+          <div class="scroll"><svg id="d-states" viewBox="0 0 900 270" role="img" aria-label="Order states: created, held, at gateway, paid, placed. Failure path: failed, refunding, refunded."></svg></div>
+          <figcaption>The order's states. Each arrow is a guarded write.</figcaption>
+        </figure>
+        <p>Two workers can reach the same order at the same moment: the gateway's webhook and our timer. Both want to mark it Paid. Every order carries a state and a version number, and a change is saved only if both still match what the worker saw.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Step</th><th>Webhook</th><th>Timer</th><th>Order</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Sees At gateway, v4</td><td>Sees At gateway, v4</td><td>At gateway, v4</td></tr>
+            <tr><td>2</td><td>Saves Paid, v5. The check passes</td><td></td><td>Paid, v5</td></tr>
+            <tr><td>3</td><td></td><td>Tries the same. The check fails, it is v5 now</td><td>Paid, v5</td></tr>
+            <tr><td>4</td><td>Places the order</td><td>Re-reads, sees Paid, stops</td><td>Paid, v5</td></tr>
+          </tbody>
+        </table></div>
+        <p>The order is placed once. In DynamoDB the check and the write are one atomic step, so nothing can slip in between. <span class="tag ship">Shipped: expected-state guard</span></p>
+<pre><code>ConditionExpression: state = AT_GATEWAY AND version = 4</code></pre>
+
+        <h3>Calls that leave our system <span class="tag next">Design</span></h3>
+        <ul class="tight">
+          <li><b>Entry:</b> create the order only if it does not exist yet, so a double tap makes one order.</li>
+          <li><b>Step:</b> claim each step before calling out, so two workers never run the same step.</li>
+          <li><b>Provider:</b> send the same reference on every retry, so a retry cannot charge twice.</li>
+          <li><b>Webhook:</b> remember the event ID, so a repeated event is ignored.</li>
+        </ul>
+      </section>
+
+      <section id="quiet">
+        <h2>A quiet provider is not a failed provider</h2>
+        <p class="lede">A timeout means we do not know yet.</p>
+        <figure>
+          <div class="scroll"><svg id="d-unknown" viewBox="0 0 900 230" role="img" aria-label="On timeout the step becomes unknown, we ask the provider for the status by our reference, then either continue or retry with the same reference"></svg></div>
+          <figcaption>Assume failure and refund, and we might return money that was never taken. Retry with a new reference, and we might redeem twice.</figcaption>
+        </figure>
+        <p>On a timeout the step moves to an unknown state. We look up the provider's status by our own reference and continue or retry from the real answer. This is the single most common source of double charges in payment systems, which is why it gets its own state.</p>
+      </section>
+
+      <section id="late">
+        <h2>Late gateways: verify every order once, on a timer <span class="tag ship">Shipped</span></h2>
+        <p class="lede">Users close the app mid-payment and gateways answer late, so we do not wait to be told.</p>
+        <figure>
+          <div class="scroll"><svg id="d-recon" viewBox="0 0 900 215" role="img" aria-label="An order awaiting the gateway schedules a delayed message. About twelve minutes later a reconciler loads the order, asks the gateway if the payment was captured, then places the order or undoes the tenders."></svg></div>
+          <figcaption>If the app already finished the order, the conditional write turns the reconciler's action into a no-op.</figcaption>
+        </figure>
+        <ul class="tight">
+          <li>Creating an order that awaits the gateway also queues a delayed message. About twelve minutes later a consumer loads the order and, if it is still waiting, asks the gateway whether the payment was captured.</li>
+          <li>Paid means place the order. Not paid means undo the tenders. Both go through the same guarded transitions as the app's own callback, so the two paths cannot disagree.</li>
+          <li><b>Why a delayed message and not polling.</b> It is one cheap timer per order, with no scan over open orders. Webhooks alone are not enough because they can be lost or late.</li>
+          <li><b>The time bound.</b> Each order is verified about twelve minutes after creation, plus a short processing time, so inconsistencies are resolved inside fifteen minutes instead of waiting for a manual or batch reconciliation.</li>
+        </ul>
+        <div class="note">
+          <p class="hand">safety net</p>
+          <p>A scheduled sweeper looks for steps stuck in an unknown or in-flight state past their deadline, asks the provider for the truth, and emits the missing event. Anything that still cannot be fixed goes to a dead-letter queue and alerts a person. <span class="tag next">Design</span></p>
+        </div>
+      </section>
+
+      <section id="failures">
+        <h2>When things go wrong</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Failure</th><th>Effect</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>A tender declines</td><td>Earlier tenders already taken</td><td>Undo completed steps in reverse order, fail the order</td></tr>
+            <tr><td>Provider call times out</td><td>Unknown result</td><td>Mark unknown, ask the provider for status, then continue or undo</td></tr>
+            <tr><td>User leaves the payment page</td><td>Order stuck awaiting the gateway</td><td>The delayed check settles it</td></tr>
+            <tr><td>Gateway reports paid after we undid everything</td><td>Customer charged, no order</td><td>Refund the gateway payment and record it. Never revive the old order</td></tr>
+            <tr><td>Paid, but placement fails</td><td>Paid, no order yet</td><td>Retry with backoff. Never refund because of our own error</td></tr>
+            <tr><td>An undo fails</td><td>Money still held</td><td>Retry, then dead-letter queue and an alert</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="decisions">
+        <h2>Decisions I would defend in a review</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Decision</th><th>Alternatives</th><th>Why</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>Saga with one orchestrator</td><td>2PC, event choreography</td><td>Providers cannot join a transaction, and one place holds the rules</td><td>One more component</td></tr>
+            <tr><td>Gateway as the pivot</td><td>Authorise first</td><td>UPI has no hold. Everything before the pivot can be undone</td><td>Tenders are held while we wait for the gateway</td></tr>
+            <tr><td>Conditional writes on state and version</td><td>Distributed lock, serialisable transactions</td><td>A lock does not survive a crash. The check and write are atomic in one store</td><td>Losers must re-read and retry</td></tr>
+            <tr><td>Timeout means unknown</td><td>Treat as failure</td><td>Avoids refunding money never taken or redeeming twice</td><td>Needs a status lookup per provider</td></tr>
+            <tr><td>Delayed message per order</td><td>Poll open orders, webhooks only</td><td>Cheap one-shot timer, and no dependence on a webhook arriving</td><td>Worst-case latency of about twelve minutes</td></tr>
+            <tr><td>Append-only ledger</td><td>Mutable balances</td><td>Every provider call is auditable, and duplicates can be proved from it</td><td>Extra writes and storage</td></tr>
+            <tr><td>Adapter per provider</td><td>Calls inline in the flow</td><td>A new gateway or tender is one new adapter, not a change to the flow</td><td>Discipline to keep one contract</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="proof">
+        <h2>The work behind it</h2>
+        <p class="lede">What I owned, decided and found.</p>
+        <div class="two">
+          <div class="card"><p class="sig">Ownership</p><h3>I owned the payment path</h3>
+            <p>Coins, gift cards, gold and gateways: the state machine, the undo rules, the reconciler, and the failure-path audit that followed.</p></div>
+          <div class="card"><p class="sig">Standards</p><h3>I defined done in numbers</h3>
+            <p>Duplicate charges counted from the ledger against gateway settlement reports. Time to reconcile at p95 under fifteen minutes. The age of the oldest stuck order. Money taken equal to order value, or money returned, checked by fault injection.</p></div>
+          <div class="card"><p class="sig">Judgment</p><h3>I made the hard trade-offs on purpose</h3>
+            <p>Compensation over two-phase commit, the gateway as the pivot, a timeout treated as unknown. Each has its cost written down in the decisions table, and I can argue the alternatives.</p></div>
+          <div class="card"><p class="sig">Depth</p><h3>I found the pattern behind ten reports</h3>
+            <p>Auditing ten open production issues, I traced them to one flaw: a downstream step failed and the API still returned success. It existed in two copies of the flow, so I scoped the fix for both.</p></div>
+          <div class="card"><p class="sig">Execution</p><h3>I turned that audit into a plan</h3>
+            <p>Eleven scoped tickets with estimates, risk, rollout order and a switch to turn each change off. I marked clearly what could not be fixed from our side.</p></div>
+          <div class="card"><p class="sig">Care</p><h3>I protected the money path</h3>
+            <p>I flagged tokens and bank details printed in logs and a live bearer token pasted into a ticket, and recommended rotation. I also wrote the production release runbook, which caught the blockers before deploy.</p></div>
+        </div>
+      </section>
+
+      <nav class="pager" aria-label="Case studies">
+        <a href="index.html"><small>← Back</small><b>The road</b></a>
+        <a class="r" href="token-herd.html"><small>Next →</small><b>Token thundering herd</b></a>
+      </nav>
+      <footer>Pattern-level design notes. Partner names, endpoints, keys and internal identifiers are left out on purpose. Tags show what runs in production and what the design adds.</footer>
+    </main>
+
+    <aside class="rail" aria-label="Page guide">
+      <nav class="card">
+        <h2>On this page</h2>
+        <ol class="toc" id="toc">
+          <li><a href="#hook">The problem</a></li>
+          <li><a href="#why">Saga and orchestrator</a></li>
+          <li><a href="#order">Step order</a></li>
+          <li><a href="#transitions">Conditional writes</a></li>
+          <li><a href="#quiet">A quiet provider</a></li>
+          <li><a href="#late">Late gateways</a></li>
+          <li><a href="#failures">When things go wrong</a></li>
+          <li><a href="#decisions">Decisions</a></li>
+          <li><a href="#proof">The work behind it</a></li>
+        </ol>
+      </nav>
+      <div class="card">
+        <p class="hand">at a glance</p>
+        <ul class="facts">
+          <li><b>Role:</b> designed the checkout payment flow</li>
+          <li><b>Stack:</b> Node.js, Lambda, DynamoDB, SQS, EventBridge</li>
+          <li><b>Scale:</b> tens of thousands of orders a day</li>
+          <li><b>Pattern:</b> saga, conditional writes, delayed reconciliation</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Content API Caching</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=Caveat:wght@600&family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="index.html">Backend <span>Field Notes</span></a>
+    <div class="by"><a href="index.html">← Back to the road</a></div>
+  </div>
+
+  <p class="kicker">case study 4 of 4</p>
+  <h1>Making content endpoints cheap when nothing has changed</h1>
+
+  <div class="layout">
+    <main>
+      <div class="answer">
+        <p class="eyebrow">The short version</p>
+        <p>Every app open fetches content such as banners and home sections, but that content changes only when someone publishes. The approach: a small version marker is bumped on publish, apps send the version they hold, and the API answers 304 with no body when it still matches. Most fetches become one cheap comparison.</p>
+      </div>
+
+      <section id="problem">
+        <h2>The problem <span class="tag next">Approach</span></h2>
+        <p class="lede">A read-heavy endpoint whose answer almost never changes.</p>
+        <ul class="tight">
+          <li>Content endpoints are hit on every app open by a large daily user base.</li>
+          <li>Each call goes through to the commerce platform that owns the content, so backend cost and screen load time grow with opens, not with publishes.</li>
+          <li>The data changes a handful of times a day at most.</li>
+        </ul>
+      </section>
+
+      <section id="approach">
+        <h2>Change detection with a version marker</h2>
+        <p class="lede">Ask "has it changed?" before asking "what is it?".</p>
+        <figure>
+          <div class="scroll"><svg id="d-content" viewBox="0 0 900 250" role="img" aria-label="A publish triggers a change detector that bumps a version marker. The app sends the last version it saw. The content API compares it with the marker and answers 304 with no body or 200 with the new version."></svg></div>
+          <figcaption>The marker is one small item. Comparing versions is far cheaper than rebuilding the content response.</figcaption>
+        </figure>
+        <ul class="tight">
+          <li><b>Publish side.</b> A small worker, triggered by an event, bumps the version marker.</li>
+          <li><b>Read side.</b> The app sends the version it holds. The API reads the marker and returns 304 if they match, or 200 with the new content and version if not.</li>
+          <li><b>Freshness.</b> Content is at most one publishing cycle stale, which is acceptable for banners and home sections.</li>
+        </ul>
+      </section>
+
+      <section id="decisions">
+        <h2>The decisions, with their costs</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Option</th><th>Why consider it</th><th>Cost</th></tr></thead>
+          <tbody>
+            <tr><td>Version marker (chosen)</td><td>Cheap check, explicit invalidation on publish, works with any client</td><td>A small worker and one extra item to keep correct</td></tr>
+            <tr><td>Per-response ETag</td><td>Standard HTTP, no extra store</td><td>Server still builds the response to hash it</td></tr>
+            <tr><td>CDN with short TTL and purge</td><td>Takes load off the origin completely</td><td>Purge plumbing, and care with personalised content</td></tr>
+          </tbody>
+        </table></div>
+        <ul class="tight">
+          <li><b>If the marker store is down,</b> serve fresh content. A failed check must never block the screen.</li>
+          <li><b>Personalised content</b> stays out of this path. Only content shared by all users is versioned.</li>
+          <li><b>Cache headers</b> let the client reuse its copy without even asking while it is within its allowed age.</li>
+        </ul>
+      </section>
+
+      <section id="measure">
+        <h2>The bar I set</h2>
+        <ul class="tight">
+          <li>A high share of 304 responses between publishes.</li>
+          <li>Calls reaching the commerce platform falling in step with that share.</li>
+          <li>A lower p95 screen load, and a small lag between a publish and clients seeing it.</li>
+        </ul>
+      </section>
+
+      <nav class="pager" aria-label="Case studies">
+        <a href="dreamlist.html"><small>← Previous</small><b>Dreamlist service</b></a>
+        <a class="r" href="index.html"><small>Back to →</small><b>The road</b></a>
+      </nav>
+      <footer>Pattern-level notes. The tag shows what is shipped and what is the design I would stand behind (Approach).</footer>
+    </main>
+
+    <aside class="rail" aria-label="Page guide">
+      <nav class="card">
+        <h2>On this page</h2>
+        <ol class="toc" id="toc">
+          <li><a href="#problem">The problem</a></li>
+          <li><a href="#approach">Version marker</a></li>
+          <li><a href="#decisions">Decisions and costs</a></li>
+          <li><a href="#measure">The bar I set</a></li>
+        </ol>
+      </nav>
+      <div class="card">
+        <p class="hand">at a glance</p>
+        <ul class="facts">
+          <li><b>Problem:</b> read-heavy content that rarely changes</li>
+          <li><b>Pattern:</b> conditional fetch with a version marker</li>
+          <li><b>Stack:</b> EventBridge, DynamoDB, HTTP caching headers</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="diagrams.js"></script>
+</body>
+</html>
