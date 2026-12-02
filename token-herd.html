@@ -100,7 +100,7 @@
         <div class="scroll"><table>
           <thead><tr><th>Decision</th><th>Why</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Shared lock, not in-memory</td><td>Lambda instances do not share memory, so a local mutex only protects one instance</td><td>An extra conditional write on the refresh path</td></tr>
+            <tr><td>Shared lock, not in-memory</td><td>Service instances do not share memory, so a local mutex only protects one instance</td><td>An extra conditional write on the refresh path</td></tr>
             <tr><td>TTL on the lock</td><td>A crashed winner must not block the user forever</td><td>Pick it above the worst refresh time, or two refreshes can overlap</td></tr>
             <tr><td>Waiters re-read, not refresh</td><td>This is the whole point: one provider call per expiry</td><td>A few extra milliseconds of waiting</td></tr>
             <tr><td>Bounded retries, then one fallback</td><td>Never trap a request behind a stuck lock</td><td>A small chance of a duplicate refresh when the winner is slow</td></tr>

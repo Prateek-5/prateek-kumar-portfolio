@@ -131,23 +131,17 @@
   function dreamlist(svg, p) {
     var c = Canvas(svg, p);
     c.box(8, 30, 90, 56, 'App');
-    c.box(130, 30, 130, 56, 'API Lambda', 'controller, service');
-    c.box(300, 30, 190, 56, 'Repository', 'adapter interface');
-    c.box(540, 30, 200, 56, 'Aurora Postgres', 'via RDS Proxy', 'go');
-    c.box(770, 30, 122, 56, 'DynamoDB', 'membership cache');
-    c.arrow(102, 58, 126, 58); c.arrow(264, 58, 296, 58); c.arrow(494, 58, 536, 58);
-    c.path('M195 30 C 195 6, 830 6, 830 26', { dash: [6, 5], stroke: p.muted, sw: 1.4 });
-    c.head(830, 28, Math.PI / 2, { stroke: p.muted, sw: 1.4 });
-    c.box(130, 140, 130, 56, 'SQS', 'likes, views', 'undo');
-    c.box(300, 140, 190, 56, 'Batch consumer', 'grouped by action', 'undo');
-    c.arrow(195, 90, 195, 136); c.arrow(264, 168, 296, 168);
-    c.arrow(490, 158, 600, 90);
-    c.text('async writes', 336, 122, 15, p.muted);
-    c.box(300, 236, 190, 56, 'Ranking job', 'every 3 hours', 'pivot');
-    c.box(540, 236, 200, 56, 'Rankings snapshot', 'what explore reads', 'go');
-    c.arrow(494, 264, 536, 264);
-    c.arrow(640, 232, 640, 90, { dash: [6, 5], stroke: p.muted, sw: 1.4 });
-    c.text('same database', 690, 170, 15, p.muted, 'start');
+    c.box(130, 30, 160, 56, 'Spring Boot API', 'controller, service');
+    c.box(330, 30, 180, 56, 'Repository', 'Spring Data JPA');
+    c.box(550, 30, 200, 56, 'PostgreSQL', 'HikariCP pool, Flyway', 'go');
+    c.arrow(102, 58, 126, 58); c.arrow(294, 58, 326, 58); c.arrow(514, 58, 546, 58);
+    c.box(130, 150, 110, 56, 'SNS', 'events', 'undo');
+    c.box(280, 150, 110, 56, 'SQS', 'queue', 'undo');
+    c.box(430, 150, 190, 56, 'Consumer', 'batches, idempotent', 'undo');
+    c.box(660, 150, 232, 56, 'ClickHouse', 'analytics via JDBC', 'go');
+    c.arrow(210, 90, 190, 146); c.arrow(244, 178, 276, 178); c.arrow(394, 178, 426, 178); c.arrow(624, 178, 656, 178);
+    c.text('events leave after the transaction commits', 330, 128, 15, p.muted, 'start');
+    c.text('Reports and rankings read ClickHouse, never the transactional database', 450, 250, 16, p.ship);
   }
 
   function content(svg, p) {
@@ -261,62 +255,18 @@
 
   function like(svg, p) {
     var c = Canvas(svg, p);
-    c.box(8, 40, 108, 60, 'Tap like');
-    c.box(148, 40, 134, 60, 'API', 'validates, replies', 'go');
-    c.box(314, 40, 100, 60, 'SQS', 'queued', 'undo');
-    c.box(446, 40, 150, 60, 'Consumer', 'groups by action', 'undo');
-    c.box(628, 40, 130, 60, 'Aurora', 'unique key');
-    c.box(790, 40, 102, 60, 'Ranking', 'every 3 hours', 'pivot');
-    [[116, 148], [282, 314], [414, 446], [596, 628], [758, 790]].forEach(function (s) { c.arrow(s[0] + 3, 70, s[1] - 4, 70); });
-    c.text('the user waits only for this', 215, 130, 15, p.ship);
-    c.text('a repeat is rejected, not duplicated', 693, 130, 15, p.ship);
-    c.text('batches: one slow action type does not stall the rest', 520, 28, 15, p.muted);
+    c.box(8, 40, 100, 60, 'Tap like');
+    c.box(140, 40, 130, 60, 'API', 'validates, saves', 'go');
+    c.box(302, 40, 130, 60, 'PostgreSQL', 'unique key');
+    c.box(464, 40, 110, 60, 'SNS, SQS', 'event queued', 'undo');
+    c.box(606, 40, 130, 60, 'Consumer', 'in batches', 'undo');
+    c.box(768, 40, 124, 60, 'ClickHouse', 'ranking, reports', 'pivot');
+    [[108, 140], [270, 302], [432, 464], [574, 606], [736, 768]].forEach(function (s) { c.arrow(s[0] + 3, 70, s[1] - 4, 70); });
+    c.text('the user waits only for this', 205, 130, 15, p.ship);
+    c.text('a repeat is rejected, not duplicated', 367, 130, 15, p.ship);
+    c.text('the queue keeps analytics off the request path', 640, 130, 15, p.muted);
   }
 
-  function cas(svg, p) {
-    var c = Canvas(svg, p);
-    c.text('Check, then act: both callers see "not done yet"', 60, 28, 19, p.mark, 'start', 700);
-    c.text('A', 40, 74, 20, p.muted); c.text('B', 40, 130, 20, p.muted);
-    c.box(80, 48, 130, 44, 'read: none');
-    c.box(440, 48, 110, 44, 'send', null, 'bad');
-    c.box(200, 104, 130, 44, 'read: none');
-    c.box(560, 104, 110, 44, 'send', null, 'bad');
-    c.arrow(214, 70, 436, 70); c.arrow(334, 126, 556, 126);
-    c.text('sent twice', 700, 100, 22, p.mark, 'start', 700);
-
-    c.text('acquire: one atomic claim, one winner', 60, 204, 19, p.ship, 'start', 700);
-    c.text('A', 40, 250, 20, p.muted); c.text('B', 40, 320, 20, p.muted);
-    c.box(80, 226, 150, 44, 'acquire: WON', null, 'go');
-    c.box(330, 226, 110, 44, 'send');
-    c.box(480, 226, 100, 44, 'save');
-    c.arrow(234, 248, 326, 248); c.arrow(444, 248, 476, 248);
-    c.box(200, 296, 160, 44, 'acquire: LOST', null, 'undo');
-    c.box(400, 296, 140, 44, 'wait, poll', null, 'undo');
-    c.box(580, 296, 160, 44, 'same result', null, 'go');
-    c.arrow(364, 318, 396, 318); c.arrow(544, 318, 576, 318);
-    c.arrow(530, 274, 650, 292, { dash: [6, 5], stroke: p.muted });
-    c.text('sent once', 770, 252, 22, p.ship, 'start', 700);
-  }
-
-  function lifecycle(svg, p) {
-    var c = Canvas(svg, p);
-    c.box(8, 40, 100, 56, 'call');
-    c.box(150, 40, 114, 56, 'get(key)');
-    c.box(302, 36, 134, 64, 'completed?', null, 'pivot');
-    c.box(480, 40, 160, 56, 'return stored', 'no work repeated', 'go');
-    c.box(302, 150, 134, 56, 'acquire', 'atomic claim');
-    c.box(480, 150, 144, 56, 'run action', 'only the winner', 'undo');
-    c.box(680, 100, 212, 56, 'save, return value', null, 'go');
-    c.box(680, 196, 212, 56, 'release, rethrow', 'failure not cached', 'bad');
-    c.box(302, 244, 160, 52, 'poll for result', 'every 50 ms', 'undo');
-    c.arrow(112, 68, 146, 68); c.arrow(268, 68, 298, 68); c.arrow(440, 68, 476, 68); c.text('yes', 458, 58, 14, p.muted);
-    c.arrow(369, 104, 369, 146); c.text('no', 384, 128, 14, p.muted, 'start');
-    c.arrow(440, 178, 476, 178); c.text('won', 458, 168, 14, p.muted);
-    c.arrow(628, 164, 676, 134); c.text('ok', 640, 134, 14, p.muted);
-    c.arrow(628, 194, 676, 218); c.text('throws', 638, 226, 14, p.muted);
-    c.arrow(369, 210, 369, 240); c.text('lost', 384, 232, 14, p.muted, 'start');
-    c.text("then returns the winner's value", 480, 276, 15, p.ship, 'start');
-  }
 
   function layers(svg, p) {
     var c = Canvas(svg, p);

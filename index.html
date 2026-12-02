@@ -23,10 +23,10 @@
       <h1>I build backend systems that stay correct when things fail</h1>
       <div class="answer">
         <p class="eyebrow">In short</p>
-        <p>Backend engineer with five years building production distributed systems for retail and fintech commerce on AWS, in Node.js and TypeScript. Strongest at payment orchestration (sagas, idempotency), system design and data design. This page is the proof of work: a road through what I owned, decided and found, with a short design write-up at each stop.</p>
+        <p>Backend engineer with five years building production distributed systems for retail and fintech commerce on AWS, in Java and Spring Boot. Strongest at payment orchestration (sagas, idempotency), system design and data design. This page is the proof of work: a road through what I owned, decided and found, with a short design write-up at each stop.</p>
       </div>
       <ul class="chips" aria-label="Stack">
-        <li>Node.js / TypeScript</li><li>SQL</li><li>AWS</li><li>DynamoDB</li><li>SQS / EventBridge</li><li>PostgreSQL</li><li>Sagas and idempotency</li>
+        <li>Java / Spring Boot</li><li>SQL</li><li>AWS</li><li>DynamoDB</li><li>SQS / EventBridge / Kafka</li><li>PostgreSQL / ClickHouse</li><li>Sagas and idempotency</li>
       </ul>
       <a class="cta" href="#road">follow the road ↓</a>
     </div>
@@ -43,9 +43,9 @@
 
   <section id="beyond">
     <h2 style="font-family:var(--font-display);font-size:clamp(25px,3.2vw,34px);letter-spacing:-.02em;margin:0 0 8px">More than functions</h2>
-    <p class="lede" style="color:var(--muted);font-size:17px;margin:0 0 6px;max-width:62ch">Lambda is where the code runs. The work is the design around it.</p>
+    <p class="lede" style="color:var(--muted);font-size:17px;margin:0 0 6px;max-width:62ch">The framework is just where the code runs. The work is the design around it.</p>
     <div class="principles">
-      <div class="card"><h3>Data design</h3><p>Relational models and ordered migrations in Aurora PostgreSQL, key design in DynamoDB, and the access pattern chosen before the store.</p></div>
+      <div class="card"><h3>Data design</h3><p>Relational models and versioned migrations in PostgreSQL, analytics in ClickHouse, key design in DynamoDB, and the access pattern chosen before the store.</p></div>
       <div class="card"><h3>Async systems</h3><p>Queues, delayed messages and scheduled jobs for work the user should not wait on, with batching and per-action isolation.</p></div>
       <div class="card"><h3>Reliability</h3><p>Idempotent transitions, compensation, reconciliation and a timeout treated as unknown, so money and state agree.</p></div>
       <div class="card"><h3>Security</h3><p>Signed requests, encrypted bodies, key hygiene, and secrets kept out of logs and tickets.</p></div>
@@ -92,7 +92,7 @@
           <p class="when">A new feature, from scratch</p>
           <h3>Dreamlist service <span class="tag ship">Shipped</span></h3>
           <p>A wishlist service I designed and built end to end: data model, queued writes, ranked reads, moderation, migrations and eleven integration guides for the app teams.</p>
-          <ul class="tags"><li>Aurora Postgres</li><li>SQS</li><li>Data modelling</li></ul>
+          <ul class="tags"><li>PostgreSQL</li><li>ClickHouse</li><li>Kafka / Debezium</li></ul>
           <a class="go" href="dreamlist.html">Read the design write-up →</a>
         </div>
       </div>
@@ -130,11 +130,11 @@
           <h3>Order management for a global restaurant chain</h3>
           <p class="role">Software Engineer, Backend · Pune</p>
           <ul class="pts">
-            <li>Optimised Node.js order-management microservices for a top-five global QSR chain. DB refactors and connection-pool tuning fixed peak-hour latency spikes: page load down 25%, throughput up 20%, operating cost down 15%, with zero-downtime releases.</li>
+            <li>Optimised Java and Spring Boot order-management microservices for a top-five global QSR chain. DB refactors and connection-pool tuning fixed peak-hour latency spikes: page load down 25%, throughput up 20%, operating cost down 15%, with zero-downtime releases.</li>
             <li>Resolved production incidents on call, such as an N+1 query that exhausted the DB connection pool (fixed with a composite index and pool wait-event monitoring), plus third-party API outages and queue stalls.</li>
             <li>Raised integration-test coverage on order-flow services with contract-mocked POS and payment tests, and stabilised the monthly-release CI pipeline.</li>
           </ul>
-          <ul class="tags"><li>Node.js</li><li>Connection pools</li><li>Incident response</li><li>CI</li></ul>
+          <ul class="tags"><li>Java</li><li>Connection pools</li><li>Incident response</li><li>CI</li></ul>
         </div>
       </div>
     </div>
@@ -156,10 +156,10 @@
       </div>
     </div>
     <dl class="skills">
-      <dt>Languages</dt><dd>JavaScript, TypeScript, SQL; Java (working knowledge)</dd>
-      <dt>Distributed systems</dt><dd>System design, event-driven sagas, compensating transactions, idempotency, optimistic concurrency with conditional writes</dd>
-      <dt>AWS</dt><dd>Lambda, DynamoDB and Streams, SQS, EventBridge, API Gateway, X-Ray, CloudWatch, RDS Proxy, Aurora</dd>
-      <dt>Backend and data</dt><dd>Node.js, Express, REST, Serverless Framework, PostgreSQL, MySQL, DynamoDB</dd>
+      <dt>Languages</dt><dd>Java 17/21, Java 8, SQL; JavaScript and TypeScript</dd>
+      <dt>Distributed systems</dt><dd>System design, event-driven sagas, compensating transactions, idempotency, optimistic locking, transactional outbox, distributed locking</dd>
+      <dt>AWS</dt><dd>DynamoDB and Streams, SQS, SNS, EventBridge, CloudWatch, Kafka and Debezium (CDC)</dd>
+      <dt>Backend and data</dt><dd>Spring Boot, Spring Data JPA, Hibernate, Resilience4j, REST, PostgreSQL, ClickHouse, MySQL, DynamoDB</dd>
       <dt>Domain</dt><dd>Salesforce Commerce Cloud, payment gateways (Razorpay, Juspay, BillDesk, PayPal), digital gold, loyalty coins</dd>
       <dt>Education</dt><dd>B.Tech, Computer Science Engineering, Amity University, Uttar Pradesh</dd>
     </dl>

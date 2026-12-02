@@ -24,8 +24,21 @@
     <main>
       <div class="answer">
         <p class="eyebrow">The short version</p>
-        <p>One order can be paid with loyalty coins, a gift card, gold balance and a card gateway, and none of those systems can join a shared transaction. I designed the checkout payment flow as a saga: every step has a defined undo, every state change is an idempotent conditional write, and a timer re-checks any order whose gateway has gone quiet. That is how order status stays in sync with gateways that answer late.</p>
+        <p>One order can be paid with loyalty coins, a gift card, gold balance and a card gateway, and none of those systems can join a shared transaction. I designed the checkout payment flow, on Java and Spring Boot microservices, as a saga: every step has a defined undo, every state change is an idempotent, version-checked write, and a timer re-checks any order whose gateway has gone quiet. That is how order status stays in sync with gateways that answer late.</p>
       </div>
+      <section id="plain">
+        <h2>In plain words</h2>
+        <p class="lede">Six ideas, explained without jargon. The rest of the page builds on them.</p>
+        <ul class="tight">
+          <li><b>Saga.</b> A big job split into small steps, where each step can be undone. If step four fails, steps one to three are reversed, like cancelling a trip by cancelling the flight, then the hotel, then the taxi.</li>
+          <li><b>Compensating transaction.</b> The "undo" of a step. A refund is the compensation for a charge. It is a new action, not a rewind, so the customer sees a debit and a later credit.</li>
+          <li><b>Idempotent.</b> Doing it twice has the same effect as doing it once. Pressing "pay" twice must charge once.</li>
+          <li><b>Optimistic locking.</b> Instead of locking a row so nobody else can touch it, each row has a version number. You save only if the version is still the one you read. If someone else got there first, your save is refused and you re-read.</li>
+          <li><b>Transactional outbox.</b> Saving data and sending a message are two separate actions, and a crash between them loses one. The outbox writes the message into a table in the same database transaction as the data, and a separate worker sends it afterwards. Either both happen or neither does.</li>
+          <li><b>Dead-letter queue (DLQ).</b> A parking area for messages that keep failing, so a person inspects them instead of the system retrying forever.</li>
+        </ul>
+      </section>
+
       <p class="legend">
         <span><span class="tag ship" style="margin-left:0">Shipped</span> runs in the production code</span>
         <span><span class="tag next" style="margin-left:0">Design</span> the hardening layer I would add</span>
@@ -81,7 +94,7 @@
           <div class="scroll"><svg id="d-states" viewBox="0 0 900 270" role="img" aria-label="Order states: created, held, at gateway, paid, placed. Failure path: failed, refunding, refunded."></svg></div>
           <figcaption>The order's states. Each arrow is a guarded write.</figcaption>
         </figure>
-        <p>Two workers can reach the same order at the same moment: the gateway's webhook and our timer. Both want to mark it Paid. Every order carries a state and a version number, and a change is saved only if both still match what the worker saw.</p>
+        <p>Two workers can reach the same order at the same moment: the gateway's webhook and our timer. Both want to mark it Paid. Every order carries a state and a version number (a JPA <code>@Version</code> column), and a change is saved only if both still match what the worker saw.</p>
         <div class="scroll"><table>
           <thead><tr><th>Step</th><th>Webhook</th><th>Timer</th><th>Order</th></tr></thead>
           <tbody>
@@ -91,15 +104,18 @@
             <tr><td>4</td><td>Places the order</td><td>Re-reads, sees Paid, stops</td><td>Paid, v5</td></tr>
           </tbody>
         </table></div>
-        <p>The order is placed once. In DynamoDB the check and the write are one atomic step, so nothing can slip in between. <span class="tag ship">Shipped: expected-state guard</span></p>
-<pre><code>ConditionExpression: state = AT_GATEWAY AND version = 4</code></pre>
+        <p>The order is placed once. The check and the write are one atomic database statement, so nothing can slip in between. Hibernate turns the refused save into an <code>OptimisticLockException</code>, which the loser catches, re-reads the order and stops. <span class="tag ship">Shipped: expected-state guard</span></p>
+<pre><code>UPDATE orders SET state = 'PAID', version = 5
+ WHERE id = ? AND state = 'AT_GATEWAY' AND version = 4
+-- 1 row updated: we won.  0 rows: someone else already moved it.</code></pre>
+        <p>The state change runs inside an <code>@Transactional</code> method. When something else must happen as a result (for example, telling the order service), the message is written to an outbox table in the same transaction and sent afterwards, so a crash cannot leave "paid" saved with nobody told.</p>
 
         <h3>Calls that leave our system <span class="tag next">Design</span></h3>
         <ul class="tight">
-          <li><b>Entry:</b> create the order only if it does not exist yet, so a double tap makes one order.</li>
+          <li><b>Entry:</b> create the order only if it does not exist yet, so a double tap makes one order. A unique idempotency-key constraint in the database enforces it. <span class="tag ship">Shipped</span></li>
           <li><b>Step:</b> claim each step before calling out, so two workers never run the same step.</li>
           <li><b>Provider:</b> send the same reference on every retry, so a retry cannot charge twice.</li>
-          <li><b>Webhook:</b> remember the event ID, so a repeated event is ignored.</li>
+          <li><b>Webhook:</b> remember the event ID, so a repeated event is ignored. <span class="tag ship">Shipped</span></li>
         </ul>
       </section>
 
@@ -118,17 +134,17 @@
         <p class="lede">Users close the app mid-payment and gateways answer late, so we do not wait to be told.</p>
         <figure>
           <div class="scroll"><svg id="d-recon" viewBox="0 0 900 215" role="img" aria-label="An order awaiting the gateway schedules a delayed message. About twelve minutes later a reconciler loads the order, asks the gateway if the payment was captured, then places the order or undoes the tenders."></svg></div>
-          <figcaption>If the app already finished the order, the conditional write turns the reconciler's action into a no-op.</figcaption>
+          <figcaption>If the app already finished the order, the version check turns the reconciler's action into a no-op.</figcaption>
         </figure>
         <ul class="tight">
-          <li>Creating an order that awaits the gateway also queues a delayed message. About twelve minutes later a consumer loads the order and, if it is still waiting, asks the gateway whether the payment was captured.</li>
-          <li>Paid means place the order. Not paid means undo the tenders. Both go through the same guarded transitions as the app's own callback, so the two paths cannot disagree.</li>
+          <li>Creating an order that awaits the gateway also queues a delayed message. About twelve minutes later a consumer (an <code>@SqsListener</code> in Spring) loads the order and, if it is still waiting, asks the gateway whether the payment was captured.</li>
+          <li>Paid means place the order. Not paid means undo the tenders. Both go through the same version-checked transitions as the app's own callback, so the two paths cannot disagree.</li>
           <li><b>Why a delayed message and not polling.</b> It is one cheap timer per order, with no scan over open orders. Webhooks alone are not enough because they can be lost or late.</li>
           <li><b>The time bound.</b> Each order is verified about twelve minutes after creation, plus a short processing time, so inconsistencies are resolved inside fifteen minutes instead of waiting for a manual or batch reconciliation.</li>
         </ul>
         <div class="note">
           <p class="hand">safety net</p>
-          <p>A scheduled sweeper looks for steps stuck in an unknown or in-flight state past their deadline, asks the provider for the truth, and emits the missing event. Anything that still cannot be fixed goes to a dead-letter queue and alerts a person. <span class="tag next">Design</span></p>
+          <p>A scheduled sweeper looks for steps stuck in an unknown or in-flight state past their deadline, asks the provider for the truth, and emits the missing event. Anything that still cannot be fixed goes to a dead-letter queue and alerts a person. The queue consumers (SQS listeners and Spring Kafka) already park repeatedly failing messages in a dead-letter queue. <span class="tag next">Design</span></p>
         </div>
       </section>
 
@@ -154,7 +170,9 @@
           <tbody>
             <tr><td>Saga with one orchestrator</td><td>2PC, event choreography</td><td>Providers cannot join a transaction, and one place holds the rules</td><td>One more component</td></tr>
             <tr><td>Gateway as the pivot</td><td>Authorise first</td><td>UPI has no hold. Everything before the pivot can be undone</td><td>Tenders are held while we wait for the gateway</td></tr>
-            <tr><td>Conditional writes on state and version</td><td>Distributed lock, serialisable transactions</td><td>A lock does not survive a crash. The check and write are atomic in one store</td><td>Losers must re-read and retry</td></tr>
+            <tr><td>Optimistic locking on state and version (JPA <code>@Version</code>)</td><td>Distributed lock, serialisable transactions</td><td>A lock does not survive a crash. The check and write are atomic in one database statement</td><td>Losers must re-read and retry</td></tr>
+            <tr><td>Transactional outbox</td><td>Send the message directly after saving</td><td>Saving and sending cannot be made atomic across a database and a queue, so the message rides in the same transaction</td><td>An outbox table and a relay worker to run</td></tr>
+            <tr><td>Resilience4j retries and circuit breaker on gateway calls</td><td>Plain retry loops</td><td>Bounded retries with backoff, and a breaker that stops hammering a gateway that is down</td><td>Thresholds need tuning</td></tr>
             <tr><td>Timeout means unknown</td><td>Treat as failure</td><td>Avoids refunding money never taken or redeeming twice</td><td>Needs a status lookup per provider</td></tr>
             <tr><td>Delayed message per order</td><td>Poll open orders, webhooks only</td><td>Cheap one-shot timer, and no dependence on a webhook arriving</td><td>Worst-case latency of about twelve minutes</td></tr>
             <tr><td>Append-only ledger</td><td>Mutable balances</td><td>Every provider call is auditable, and duplicates can be proved from it</td><td>Extra writes and storage</td></tr>
@@ -193,10 +211,11 @@
       <nav class="card">
         <h2>On this page</h2>
         <ol class="toc" id="toc">
+          <li><a href="#plain">In plain words</a></li>
           <li><a href="#hook">The problem</a></li>
           <li><a href="#why">Saga and orchestrator</a></li>
           <li><a href="#order">Step order</a></li>
-          <li><a href="#transitions">Conditional writes</a></li>
+          <li><a href="#transitions">Version-checked writes</a></li>
           <li><a href="#quiet">A quiet provider</a></li>
           <li><a href="#late">Late gateways</a></li>
           <li><a href="#failures">When things go wrong</a></li>
@@ -208,10 +227,10 @@
         <p class="hand">at a glance</p>
         <ul class="facts">
           <li><b>Role:</b> designed the checkout payment flow</li>
-          <li><b>Stack:</b> Node.js, Lambda, DynamoDB, SQS, EventBridge</li>
+          <li><b>Stack:</b> Java, Spring Boot, JPA/Hibernate, SQS, Kafka, Resilience4j</li>
           <li><b>Scale:</b> about 35k orders a day, 60 to 70k at peak</li>
           <li><b>Result:</b> duplicate charges down from about 2% to 0.1%; reconciliation from hours to under 15 minutes</li>
-          <li><b>Pattern:</b> saga, conditional writes, delayed reconciliation</li>
+          <li><b>Pattern:</b> saga, optimistic locking, outbox, delayed reconciliation</li>
         </ul>
       </div>
     </aside>

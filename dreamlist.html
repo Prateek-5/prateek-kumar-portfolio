@@ -24,26 +24,51 @@
     <main>
       <div class="answer">
         <p class="eyebrow">The short version</p>
-        <p>Dreamlist is a curated-wishlist feature for two retail apps: users build lists of products, like and view each other's lists, and browse an explore section. Most of its traffic is tiny writes (likes, views, interactions), while the visible surfaces are ranked lists. I designed it as a layered service where fire-and-forget writes go through a queue and rankings are precomputed on a schedule.</p>
+        <p>Dreamlist is a wishlist feature for two retail apps: users build lists of products, like and view each other's lists, and browse an explore section. Most of its traffic is tiny writes (likes, views, adds), while the screens people look at are ranked lists and reports. I built it on Java and Spring Boot with two databases, each doing the job it is best at: PostgreSQL for the live data, ClickHouse for analytics. Events travel between them in the background, so heavy reporting never slows down a user tapping a heart.</p>
       </div>
+
+      <section id="plain">
+        <h2>In plain words</h2>
+        <p class="lede">If you are new to this, these five ideas are all you need.</p>
+        <ul class="tight">
+          <li><b>Transactional database (OLTP).</b> The database that holds the live data: who owns which list, what is in it. It must be correct and fast for small reads and writes. Here: PostgreSQL.</li>
+          <li><b>Analytical database (OLAP).</b> A database built to scan millions of rows quickly and answer questions like "which lists are trending?". It is bad at small, frequent edits and great at big reads. Here: ClickHouse.</li>
+          <li><b>Why two?</b> If reports ran on the live database, a big query could slow down every user. Keeping them apart means each side stays fast.</li>
+          <li><b>Message queue.</b> A to-do list between two programs. One drops a note ("someone liked list 7"), the other picks it up later. Here: AWS SNS fans the note out, SQS holds it until a worker is ready.</li>
+          <li><b>Idempotent.</b> Doing something twice has the same result as doing it once. Queues can deliver a note twice, so every write has to survive that.</li>
+        </ul>
+      </section>
 
       <section id="scope">
         <h2>What it covers <span class="tag ship">Shipped</span></h2>
         <ul class="tight">
           <li>Dreamlists and the products inside them, with ownership rules for normal and admin-created lists.</li>
           <li>Likes, views and other interactions, plus an explore section built on rankings.</li>
-          <li>Sync of an existing wishlist into dreamlists after login, and a membership check cached for speed.</li>
-          <li>Content moderation as one of the queued actions.</li>
+          <li>Sync of an existing wishlist into dreamlists after login.</li>
+          <li>Reporting and ranking queries that run on the analytical side, at p99 under 10 ms.</li>
         </ul>
+        <p>Scale: about 250,000 daily users and about 200,000 writes a day (create, add, update, delete), reaching about 350,000 at peak.</p>
       </section>
 
       <section id="architecture">
         <h2>The shape of it <span class="tag ship">Shipped</span></h2>
-        <p class="lede">Synchronous for what the user waits on, queued for what they do not.</p>
+        <p class="lede">The user waits for the top row only. The bottom row happens in the background.</p>
         <figure>
-          <div class="scroll"><svg id="d-dreamlist" viewBox="0 0 900 300" role="img" aria-label="App calls an API Lambda, which uses a repository and adapter to reach Aurora Postgres through RDS Proxy, with a DynamoDB membership cache. Likes and views go through SQS to a batch consumer. A ranking job every three hours writes a rankings snapshot that explore reads."></svg></div>
-          <figcaption>Reads and edits go straight to Aurora. Likes, views and moderation go through SQS. Rankings are written by a scheduled job and read from a snapshot.</figcaption>
+          <div class="scroll"><svg id="d-dreamlist" viewBox="0 0 900 300" role="img" aria-label="App calls a Spring Boot API, which uses a Spring Data JPA repository to reach PostgreSQL through a HikariCP connection pool. After the transaction commits, events go through SNS and SQS to a batch consumer that loads ClickHouse over JDBC. Reports and rankings read ClickHouse."></svg></div>
+          <figcaption>Reads and edits go straight to PostgreSQL. Events flow through SNS and SQS to ClickHouse, which answers reports and rankings.</figcaption>
         </figure>
+        <h3>What each Java piece does</h3>
+        <div class="scroll"><table>
+          <thead><tr><th>Piece</th><th>Plain-English job</th></tr></thead>
+          <tbody>
+            <tr><td>Spring Boot</td><td>The framework that runs the web API and wires the parts together</td></tr>
+            <tr><td>Spring Data JPA and Hibernate</td><td>Turn Java objects into database rows and back, so most queries are not hand-written SQL</td></tr>
+            <tr><td>HikariCP</td><td>A pool of ready-made database connections. Opening a connection is slow, so requests borrow one and return it</td></tr>
+            <tr><td>Flyway</td><td>Versioned migration files that change the database structure the same way in every environment</td></tr>
+            <tr><td>Spring Cloud AWS (SNS and SQS)</td><td>Lets the Java code publish and consume queue messages with simple annotations</td></tr>
+            <tr><td>ClickHouse over JDBC</td><td>The analytics database, loaded in batches through the standard Java database interface</td></tr>
+          </tbody>
+        </table></div>
       </section>
 
       <section id="model">
@@ -57,11 +82,43 @@
 
       <section id="like">
         <h2>The life of a like <span class="tag ship">Shipped</span></h2>
-        <p class="lede">The user waits for the first box. Everything after it happens in the background.</p>
+        <p class="lede">The user waits for the first two boxes. Everything after that happens in the background.</p>
         <figure>
-          <div class="scroll"><svg id="d-like" viewBox="0 0 900 150" role="img" aria-label="A like is validated by the API, queued in SQS, written by a batch consumer into Aurora where a unique key rejects repeats, and later counted by the ranking job every three hours."></svg></div>
-          <figcaption>A like costs the user one fast API call. The write, the duplicate protection and the ranking all happen after the reply.</figcaption>
+          <div class="scroll"><svg id="d-like" viewBox="0 0 900 150" role="img" aria-label="A like is validated and saved by the API in PostgreSQL where a unique key rejects repeats. An event goes through SNS and SQS to a batch consumer that loads ClickHouse for ranking and reports."></svg></div>
+          <figcaption>A like costs the user one fast API call. The analytics copy, the ranking and the report all happen after the reply.</figcaption>
         </figure>
+        <ol class="tight">
+          <li>The API checks the request and saves the like inside a database transaction. A unique key on (item, user) means a second tap cannot create a second row.</li>
+          <li>Only after the transaction commits is an event published to SNS. Publishing before the commit could announce a like that then fails to save.</li>
+          <li>SQS holds the event until a consumer is ready, and the consumer loads ClickHouse in batches, which is far cheaper than one insert per event.</li>
+          <li>If the same event arrives twice, the consumer treats it as a no-op, so ClickHouse counts do not drift.</li>
+        </ol>
+      </section>
+
+      <section id="cdc">
+        <h2>Change Data Capture: syncing the databases without polling <span class="tag ship">Shipped</span></h2>
+        <p class="lede">Instead of asking PostgreSQL "what changed?" over and over, we read its own change log.</p>
+        <p><b>The idea.</b> Every database already writes each insert, update and delete to an internal log (in PostgreSQL it is the write-ahead log, used for crash recovery). <b>Debezium</b> reads that log and turns each row change into a message on <b>Apache Kafka</b>, a durable, ordered stream. A consumer then applies those messages to the analytical side.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>A row changes in PostgreSQL, and the change lands in its log</td></tr>
+            <tr><td>2</td><td>Debezium reads the log and publishes a change message to a Kafka topic</td></tr>
+            <tr><td>3</td><td>Kafka keeps the messages in order and holds them until a consumer reads them</td></tr>
+            <tr><td>4</td><td>The consumer streams them into the analytical systems, near real time</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Why this and not a nightly copy or a direct query</h3>
+        <ul class="tight">
+          <li><b>No load on live queries.</b> Reading the log is cheap. A scheduled "select everything that changed" query competes with real users.</li>
+          <li><b>Nothing is missed.</b> The log records every change in order, including deletes, which timestamp-based polling often misses.</li>
+          <li><b>Near real time.</b> Changes show up in seconds instead of waiting for a batch.</li>
+          <li><b>Cost:</b> two more moving parts (Debezium and Kafka) to run, monitor and keep in step when the table structure changes.</li>
+        </ul>
+        <div class="note">
+          <p class="hand">two feeds, two jobs</p>
+          <p>The SNS and SQS path carries business events such as a like or a view, which feed ranking and recommendations. The Debezium and Kafka path carries row-level changes, which keeps the analytical copy of the data in step with PostgreSQL.</p>
+        </div>
       </section>
 
       <section id="decisions">
@@ -69,13 +126,14 @@
         <div class="scroll"><table>
           <thead><tr><th>Decision</th><th>Why</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Queue the fire-and-forget actions</td><td>Spikes do not hit the database, and the API stays fast</td><td>Counts are eventually consistent</td></tr>
-            <tr><td>Batch consumer grouped by action</td><td>One slow action type does not stall the others, and writes can be bulked</td><td>More code than a one-message handler</td></tr>
-            <tr><td>Unique keys on likes, items and daily metrics</td><td>The database refuses a repeated write, so a duplicate queue delivery cannot create a second row</td><td>A repeat shows up as a rejected write that must be treated as a no-op</td></tr>
-            <tr><td>Rankings precomputed every 3 hours</td><td>Reads hit a snapshot, so cost is predictable</td><td>Rankings can be up to three hours old</td></tr>
-            <tr><td>Database and cache behind adapter interfaces</td><td>Stores can be swapped without touching services</td><td>An extra layer to maintain</td></tr>
-            <tr><td>Schema files drive migrations</td><td>Sixteen ordered migrations and a migrate Lambda keep environments identical</td><td>Migrations need review like code</td></tr>
-            <tr><td>RDS Proxy in front of Aurora</td><td>Many Lambdas starting together would otherwise exhaust connections</td><td>Another hop and another thing to size</td></tr>
+            <tr><td>Split transactions (PostgreSQL) from analytics (ClickHouse)</td><td>Heavy reports cannot slow down user writes, and each database is used for what it does best</td><td>Two systems to run, and analytics lag the live data by seconds</td></tr>
+            <tr><td>Events through SNS and SQS</td><td>Spikes are absorbed by the queue, and the API stays fast</td><td>Counts are eventually consistent</td></tr>
+            <tr><td>Batch consumer</td><td>Bulk inserts suit ClickHouse, and one slow event type does not stall the others</td><td>More code than a one-message handler</td></tr>
+            <tr><td>Unique keys on likes, items and daily metrics</td><td>The database refuses a repeated write, so a duplicate delivery cannot create a second row</td><td>A repeat shows up as a rejected write that must be treated as a no-op</td></tr>
+            <tr><td>Publish events after commit</td><td>Never announce a change that did not save</td><td>A crash between commit and publish can lose an event, which is why the checkout service uses an outbox for money-critical events</td></tr>
+            <tr><td>Debezium and Kafka for row changes</td><td>Reads the database log, so no polling load and no missed deletes</td><td>Extra infrastructure, and table changes must be coordinated</td></tr>
+            <tr><td>Flyway migrations</td><td>Every environment gets the same structure, in the same order</td><td>Migrations need review like code</td></tr>
+            <tr><td>HikariCP connection pool</td><td>Reuses connections so bursts of requests do not exhaust the database</td><td>The pool size must be tuned to the database limit</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -85,17 +143,17 @@
         <p class="lede">What one engineer owned, from the first migration to the integration docs.</p>
         <div class="two">
           <div class="card"><p class="sig">Scope</p><h3>Zero to one, end to end</h3>
-            <p>API surface, data model, queue path, scheduled ranking job, moderation and migration tooling for a new product feature, designed and built as one coherent service.</p></div>
+            <p>API surface, data model, event path, analytics store and migration tooling for a new product feature, designed and built as one coherent service.</p></div>
           <div class="card"><p class="sig">Judgment</p><h3>The right tool for each access pattern</h3>
-            <p>Aurora for edits, a queue for fire-and-forget writes, a snapshot for ranked reads, DynamoDB for fast membership lookups. Each choice has a stated cost.</p></div>
+            <p>PostgreSQL for edits, a queue for fire-and-forget events, ClickHouse for fast ranked reads and reports. Each choice has a stated cost.</p></div>
           <div class="card"><p class="sig">Maintainability</p><h3>Built to be changed</h3>
-            <p>Layered code, adapter interfaces for the database and cache, and one schema file that drives both validation and migrations. Sixteen ordered migrations and a migrate Lambda keep environments identical.</p></div>
+            <p>Layered code, a repository layer over the database, and versioned Flyway migrations that keep environments identical.</p></div>
           <div class="card"><p class="sig">Product sense</p><h3>The rules users actually hit</h3>
-            <p>Ownership rules for normal and admin-created lists, moderation as a queued first-class action, and a wishlist sync after login so existing users arrive with their data.</p></div>
+            <p>Ownership rules for normal and admin-created lists, and a wishlist sync after login so existing users arrive with their data.</p></div>
           <div class="card"><p class="sig">Communication</p><h3>I made it usable without me</h3>
             <p>Eleven integration guides covering authentication, creating and editing lists, managing products, explore and search, likes and views, suggestions, config, environment variables and sample events.</p></div>
           <div class="card"><p class="sig">Operability</p><h3>Observable from day one</h3>
-            <p>Structured logs with a service and function tag on every line, environment validation at start-up, and the queue and scheduled triggers declared in config.</p></div>
+            <p>Structured logs with a service tag on every line, and configuration validated at start-up so a bad setting fails fast.</p></div>
         </div>
       </section>
 
@@ -110,10 +168,12 @@
       <nav class="card">
         <h2>On this page</h2>
         <ol class="toc" id="toc">
+          <li><a href="#plain">In plain words</a></li>
           <li><a href="#scope">What it covers</a></li>
           <li><a href="#architecture">The shape of it</a></li>
           <li><a href="#model">The data model</a></li>
           <li><a href="#like">The life of a like</a></li>
+          <li><a href="#cdc">Change data capture</a></li>
           <li><a href="#decisions">Decisions and costs</a></li>
           <li><a href="#proof">The work behind it</a></li>
         </ol>
@@ -122,8 +182,10 @@
         <p class="hand">at a glance</p>
         <ul class="facts">
           <li><b>Role:</b> designed and built the service</li>
-          <li><b>Stack:</b> Node.js, Lambda, Aurora Postgres, SQS, EventBridge, DynamoDB</li>
-          <li><b>Pattern:</b> queued writes, precomputed rankings</li>
+          <li><b>Stack:</b> Java, Spring Boot, PostgreSQL, ClickHouse, SNS, SQS, Kafka, Debezium</li>
+          <li><b>Scale:</b> about 250k daily users, about 200k writes a day (350k at peak)</li>
+          <li><b>Result:</b> reporting queries at p99 under 10 ms</li>
+          <li><b>Pattern:</b> split transactional and analytical stores, event-driven sync</li>
         </ul>
       </div>
     </aside>
